@@ -91,6 +91,38 @@ func TestSessionStreamObserverMapsEveryOutcome(t *testing.T) {
 	}
 }
 
+// TestDeliveryObservationOutcomeStaysInsideTheClosedSet pins the mapping the
+// fi-fhir climb's delivery ratio relies on: every dispatcher result, including
+// a failure and an outcome the dispatcher has not invented yet, lands on one of
+// the six series NewMetrics publishes at zero.
+func TestDeliveryObservationOutcomeStaysInsideTheClosedSet(t *testing.T) {
+	published := map[observability.Outcome]bool{}
+	for _, outcome := range observability.DeliveryOutcomes() {
+		published[outcome] = true
+	}
+	cases := []struct {
+		result integrationdelivery.DispatchResult
+		want   observability.Outcome
+	}{
+		{integrationdelivery.DispatchResult{Outcome: integrationdelivery.OutcomePublished}, observability.OutcomeDelivered},
+		{integrationdelivery.DispatchResult{Outcome: integrationdelivery.OutcomeRetry}, observability.OutcomeRetried},
+		{integrationdelivery.DispatchResult{Outcome: integrationdelivery.OutcomeDLQ}, observability.OutcomeFailed},
+		{integrationdelivery.DispatchResult{Outcome: integrationdelivery.OutcomeForbidden}, observability.OutcomeRejected},
+		{integrationdelivery.DispatchResult{Outcome: integrationdelivery.OutcomeIdle}, observability.OutcomeIdle},
+		{integrationdelivery.DispatchResult{Failed: true}, observability.OutcomeError},
+		{integrationdelivery.DispatchResult{Outcome: integrationdelivery.Outcome("not_invented_yet")}, observability.OutcomeError},
+	}
+	for _, tc := range cases {
+		got, _, _ := deliveryObservationOutcome(tc.result)
+		if got != tc.want {
+			t.Fatalf("deliveryObservationOutcome(%+v) = %q, want %q", tc.result, got, tc.want)
+		}
+		if !published[got] {
+			t.Fatalf("deliveryObservationOutcome(%+v) = %q, which NewMetrics does not publish at zero", tc.result, got)
+		}
+	}
+}
+
 func TestSessionStreamObserverIsNilWithoutARegistry(t *testing.T) {
 	if sessionStreamObserver(nil, nil) != nil {
 		t.Fatal("a nil registry must not produce an observer")

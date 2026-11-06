@@ -77,6 +77,19 @@ func KnownOutcome(value string) bool {
 	return ok
 }
 
+// deliveryOutcomes is the closed set a delivery dispatch cycle is recorded
+// with: cmd/fi-fhir's deliveryObservationOutcome maps every dispatcher result
+// onto one of these six, and a test there pins that it never maps outside them.
+var deliveryOutcomes = []Outcome{
+	OutcomeDelivered, OutcomeRetried, OutcomeFailed, OutcomeRejected, OutcomeError, OutcomeIdle,
+}
+
+// DeliveryOutcomes returns the outcomes fi_fhir_delivery_attempts_total is
+// published with, in a fresh slice the caller may keep.
+func DeliveryOutcomes() []Outcome {
+	return append([]Outcome(nil), deliveryOutcomes...)
+}
+
 // Component names. These are the only values that appear in a `component`
 // label and are the same names runServe's background component table uses.
 const (
@@ -333,6 +346,16 @@ func NewMetrics(version string) *Metrics {
 		m.workflowDebugActive, m.workflowDebugSessions,
 	)
 	m.buildInfo.WithLabelValues(version).Set(1)
+	// Publish every delivery outcome at zero from the first scrape. A counter
+	// series that first appears already at 1 hands increase() no earlier sample
+	// to diff against, so that first delivery after each restart would vanish
+	// from the 7-day success ratio the fi-fhir climb reads (.loom/climb.yaml,
+	// summit `delivery`). On a deployment that delivers a handful of messages
+	// between image bumps, that is most of them. It also makes the family exist
+	// before any traffic, so "no deliveries" and "not scraped" stay distinct.
+	for _, outcome := range deliveryOutcomes {
+		m.deliveryAttempts.WithLabelValues(string(outcome))
+	}
 	return m
 }
 
