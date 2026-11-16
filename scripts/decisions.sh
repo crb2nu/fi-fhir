@@ -9,6 +9,10 @@
 # afternoon during the Sprint 5 revival (2026-09-04). Separate files never
 # collide.
 #
+# Since 2026-11-16 the entries are local notes: .gitignore keeps .loom/*.md out
+# of the repository, which mirrors to a public host. A fresh clone has no
+# entries, and `check` passes on that.
+#
 # Usage:
 #   bash scripts/decisions.sh new "Gate the durable path on allocations"
 #   bash scripts/decisions.sh render                # whole journal, oldest first
@@ -34,7 +38,7 @@ die() {
 }
 
 usage() {
-	sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # slugify turns a title into a filename-safe slug of at most 7 words. Same rule
@@ -109,7 +113,12 @@ cmd_render() {
 cmd_check() {
 	local rc=0 f base date_part heading heading_date
 
-	[ -d "$DECISIONS_DIR" ] || die "missing ${DECISIONS_DIR#"${PROJECT_ROOT}"/}"
+	# Entries are local notes, so a clone without the directory has nothing to
+	# validate. That is a pass, not an error.
+	if [ ! -d "$DECISIONS_DIR" ]; then
+		echo "decisions: OK (0 entries; notes are kept outside the repository)"
+		return 0
+	fi
 
 	while IFS= read -r f; do
 		base="$(basename "$f")"

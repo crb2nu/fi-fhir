@@ -6,6 +6,10 @@
 # an entry both touch the last line of the same file, and git cannot merge
 # that. Separate files never collide.
 #
+# Since 2026-11-16 the entries are local notes: .gitignore keeps .loom/*.md out
+# of the repository, which mirrors to a public host. A fresh clone has no
+# entries, and `check` passes on that.
+#
 # Usage:
 #   bash scripts/worklog.sh new "CI benchmark gate: per-CPU thresholds"
 #   bash scripts/worklog.sh render                # whole log, oldest first
@@ -31,7 +35,7 @@ die() {
 }
 
 usage() {
-	sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # slugify turns a title into a filename-safe slug of at most 7 words.
@@ -103,7 +107,12 @@ cmd_render() {
 cmd_check() {
 	local rc=0 f base date_part heading heading_date
 
-	[ -d "$WORKLOG_DIR" ] || die "missing ${WORKLOG_DIR#"${PROJECT_ROOT}"/}"
+	# Entries are local notes, so a clone without the directory has nothing to
+	# validate. That is a pass, not an error.
+	if [ ! -d "$WORKLOG_DIR" ]; then
+		echo "worklog: OK (0 entries; notes are kept outside the repository)"
+		return 0
+	fi
 
 	while IFS= read -r f; do
 		base="$(basename "$f")"

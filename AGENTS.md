@@ -606,6 +606,24 @@ To update the site after doc changes:
 
 Navigation structure is defined in `flexinfer-site/content/fi-fhir-docs/nav.yaml`.
 
+### Planning notes are not in the repository
+
+This repository mirrors to a public host, so since 2026-11-16 the planning notes
+under `.loom/` are local files that `.gitignore` keeps out: execution specs
+(`.loom/32`, `.loom/38`, ...), the worklog (`.loom/worklog/`) and the decision
+journal (`.loom/decisions/`, `.loom/40-decisions.md`). A fresh clone does not have
+them.
+
+- Code comments, test messages, CI banners and docs still cite them by name. Those
+  citations say where the reasoning was written down; they are not links you can
+  open from a clone.
+- `make worklog-new` and `make decisions-new` still create entries, as local
+  files. Do not `git add -f` them.
+- Anything a reader of the repository needs goes in `docs/`, `ROADMAP.md` or
+  `CHANGELOG.md`.
+- `.loom/climb.yaml` and `.loom/00-index.md` stay tracked because tooling reads
+  them.
+
 <!-- BEGIN LOOM:AGENT-SAFETY -->
 ## Loom Agent Safety Policy (Generated)
 
