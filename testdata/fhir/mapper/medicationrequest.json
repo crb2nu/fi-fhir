@@ -33,6 +33,10 @@
     "reference": "Patient/MRN-000123"
   },
   "authoredOn": "2026-08-01T10:30:00Z",
+  "requester": {
+    "reference": "Practitioner/1234567893",
+    "display": "Dr. Jane Smith"
+  },
   "dosageInstruction": [
     {
       "sequence": 1,

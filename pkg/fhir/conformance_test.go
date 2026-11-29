@@ -474,17 +474,26 @@ const conformanceSource = "main-hospital-adt"
 
 func conformanceLabResultEvent() *events.LabResultEvent {
 	return &events.LabResultEvent{
+		// An ORU^R01 states when each result was observed (OBX-14 or OBR-7); a
+		// final report without it would not be the shape a shipped parser
+		// produces.
 		Patient: events.Patient{MRN: "MRN-000123"},
 		Test:    events.LabTest{LOINCCode: "58410-2", Description: "CBC panel"},
 		Result:  events.LabValue{Status: "final"},
 		Results: []events.LabObservation{
 			{
-				Test:   events.LabTest{LOINCCode: "6690-2", Description: "Leukocytes"},
-				Result: events.LabValue{Value: "12.5", Unit: "10*3/uL", Status: "final"},
+				Test: events.LabTest{LOINCCode: "6690-2", Description: "Leukocytes"},
+				Result: events.LabValue{
+					Value: "12.5", Unit: "10*3/uL", Status: "final",
+					ObservationTime: time.Date(2026, 8, 9, 14, 30, 0, 0, time.UTC),
+				},
 			},
 			{
-				Test:   events.LabTest{LOINCCode: "789-8", Description: "Erythrocytes"},
-				Result: events.LabValue{Value: "5.2", Unit: "10*6/uL", Status: "final"},
+				Test: events.LabTest{LOINCCode: "789-8", Description: "Erythrocytes"},
+				Result: events.LabValue{
+					Value: "5.2", Unit: "10*6/uL", Status: "final",
+					ObservationTime: time.Date(2026, 8, 9, 14, 30, 0, 0, time.UTC),
+				},
 			},
 		},
 	}
@@ -519,7 +528,7 @@ func mapperConformanceCases() []conformanceCase {
 	}
 
 	eligibility := &events.EligibilityResponseEvent{
-		InformationSource: events.Provider{NPI: "1234567890", OrganizationName: "Blue Cross"},
+		InformationSource: events.Provider{NPI: "1234567893", OrganizationName: "Blue Cross"},
 		Subscriber: events.Patient{
 			MRN: "SUB123", FamilyName: "Alpha", GivenName: "Ada",
 			Identifiers: events.IdentifierSet{Identifiers: []events.Identifier{
@@ -549,7 +558,7 @@ func mapperConformanceCases() []conformanceCase {
 			ID: "ENC123", Class: "I", Status: "active", AdmitDateTime: admit,
 			Location: events.Location{Facility: "Main Hospital", Unit: "ICU", Room: "101", Bed: "A"},
 			AttendingProvider: &events.Provider{
-				NPI: "1234567890", FamilyName: "Smith", GivenName: "Jane", Prefix: "Dr.",
+				NPI: "1234567893", FamilyName: "Smith", GivenName: "Jane", Prefix: "Dr.",
 			},
 		}, conformancePatientRef)}},
 
@@ -583,7 +592,7 @@ func mapperConformanceCases() []conformanceCase {
 			EventMeta: events.EventMeta{Type: events.EventClaimSubmitted, Timestamp: serviceDate},
 			Patient:   events.Patient{MRN: "MRN-000123", FamilyName: "Alpha", GivenName: "Ada"},
 			BillingProvider: events.Provider{
-				NPI: "1234567890", OrganizationName: "Acme Medical Group",
+				NPI: "1234567893", OrganizationName: "Acme Medical Group",
 			},
 			Payer: events.Provider{NPI: "5555555555", OrganizationName: "Blue Cross"},
 			Subscriber: events.Patient{
@@ -604,7 +613,7 @@ func mapperConformanceCases() []conformanceCase {
 					Type: events.EventClaimAdjudicated, Timestamp: serviceDate,
 				},
 				Payer:       events.Provider{NPI: "5555555555", OrganizationName: "Blue Cross"},
-				Payee:       events.Provider{NPI: "1234567890", OrganizationName: "Acme Medical Group"},
+				Payee:       events.Provider{NPI: "1234567893", OrganizationName: "Acme Medical Group"},
 				CheckNumber: "CHK123456", CheckDate: serviceDate, TotalPaid: 180.00,
 				Payment: events.ClaimPayment{
 					ClaimID: "CLM-001", PayerClaimID: "PCN-999", Status: "Processed",
@@ -643,6 +652,10 @@ func mapperConformanceCases() []conformanceCase {
 			&events.MedicationRequestEvent{
 				EventMeta: events.EventMeta{ID: "med-req-001"},
 				Patient:   &events.Patient{MRN: "MRN-000123"},
+				// An order names who placed it (ORC-12/RXO): us-core-21.
+				Prescriber: &events.Provider{
+					NPI: "1234567893", FamilyName: "Smith", GivenName: "Jane", Prefix: "Dr.",
+				},
 				MedicationRequest: events.MedicationRequest{
 					Medication: events.Medication{
 						Code: "197361", Name: "Lisinopril 10 MG Oral Tablet",
@@ -692,7 +705,7 @@ func mapperConformanceCases() []conformanceCase {
 					{
 						Role: "primary care physician",
 						Provider: &events.Provider{
-							NPI: "1234567890", GivenName: "Jane", FamilyName: "Smith",
+							NPI: "1234567893", GivenName: "Jane", FamilyName: "Smith",
 						},
 					},
 					{
@@ -724,7 +737,7 @@ func mapperConformanceCases() []conformanceCase {
 					Description: "Patient discharge summary",
 					Content: []events.DocumentReferenceContent{{
 						AttachmentContentType: "application/pdf",
-						AttachmentURL:         "https://ehr.example.org/documents/doc-001.pdf",
+						AttachmentURL:         "https://ehr.general-hospital.test/documents/doc-001.pdf",
 						AttachmentTitle:       "Discharge summary",
 						AttachmentCreation:    "2026-08-01T10:30:00Z",
 					}},
@@ -771,7 +784,7 @@ func mapperConformanceCases() []conformanceCase {
 		{"MapOrganization", []any{mapper.MapOrganization(&events.OrganizationEvent{
 			Organization: events.Organization{
 				ID: "org-1", Active: true, Name: "General Hospital",
-				NPI: "1234567890", TIN: "12-3456789",
+				NPI: "1234567893", TIN: "12-3456789",
 				Type: "Healthcare Provider", TypeCode: "prov",
 				Address: &events.Address{
 					Line1: "100 Medical Center Dr", City: "Boston",
@@ -783,7 +796,7 @@ func mapperConformanceCases() []conformanceCase {
 
 		{"MapPractitioner", []any{mapper.MapPractitioner(&events.PractitionerEvent{
 			Practitioner: events.Practitioner{
-				ID: "prac-1", Active: true, NPI: "1234567890",
+				ID: "prac-1", Active: true, NPI: "1234567893",
 				GivenName: "Jane", FamilyName: "Smith", Prefix: "Dr.", Suffix: "MD",
 				Gender: "F", BirthDate: "1975-03-20",
 				Address: &events.Address{
@@ -799,6 +812,9 @@ func mapperConformanceCases() []conformanceCase {
 				OrganizationID: "org-1", OrganizationName: "General Hospital",
 				Code: "Physician", CodeValue: "physician",
 				Specialty: "Internal Medicine", SpecialtyCode: "207R00000X",
+				// A staff or provider-directory record carries a work contact
+				// (STF-10, PRA); pd-1 needs one or an Endpoint.
+				Phone: "555-867-5309",
 			},
 		})}},
 

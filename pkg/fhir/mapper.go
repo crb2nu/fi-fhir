@@ -481,7 +481,7 @@ func (m *USCoreMapper) MapLabResult(event *events.LabResultEvent) (*DiagnosticRe
 			{
 				Coding: []Coding{
 					{
-						System:  SystemObservationCategory,
+						System:  SystemDiagnosticServiceSection,
 						Code:    "LAB",
 						Display: "Laboratory",
 					},
@@ -495,8 +495,18 @@ func (m *USCoreMapper) MapLabResult(event *events.LabResultEvent) (*DiagnosticRe
 		Result: obsRefs,
 	}
 
-	if !event.Result.ObservationTime.IsZero() {
-		report.EffectiveDateTime = event.Result.ObservationTime.Format(time.RFC3339)
+	// effective[x] is the clinically relevant time: the primary result's
+	// observation time, else the earliest one any observation carries
+	// (us-core-8 stays unmet, and visible, for a source that states none).
+	//
+	// issued is deliberately not set. It is when the report was released
+	// (OBR-22), which LabResultEvent does not carry, and EventMeta.Timestamp
+	// is no substitute: for a lab result the parser stamps it with the
+	// processing time, so a Bundle built from it would differ on every replay
+	// of the same message. us-core-9 stays an official-validator ledger row
+	// until the event carries the report time.
+	if effective := labReportEffectiveTime(event); !effective.IsZero() {
+		report.EffectiveDateTime = effective.Format(time.RFC3339)
 	}
 
 	if event.OrderingProvider != nil {
@@ -506,6 +516,25 @@ func (m *USCoreMapper) MapLabResult(event *events.LabResultEvent) (*DiagnosticRe
 	}
 
 	return report, observations
+}
+
+// labReportEffectiveTime is the primary result's observation time, or the
+// earliest non-zero observation time among the event's observations.
+func labReportEffectiveTime(event *events.LabResultEvent) time.Time {
+	if !event.Result.ObservationTime.IsZero() {
+		return event.Result.ObservationTime
+	}
+	var earliest time.Time
+	for i := range event.Results {
+		observed := event.Results[i].Result.ObservationTime
+		if observed.IsZero() {
+			continue
+		}
+		if earliest.IsZero() || observed.Before(earliest) {
+			earliest = observed
+		}
+	}
+	return earliest
 }
 
 // Helper methods
@@ -4340,6 +4369,11 @@ func (m *USCoreMapper) mapCarePlanIntent(intent string) string {
 
 // mapCarePlanCategory maps category to US Core required CodeableConcept.
 // US Core requires at least one category from http://hl7.org/fhir/us/core/CodeSystem/careplan-category
+//
+// That code system defines exactly one code, assess-plan. Any other category
+// the source states (discharge, hospital, home-health, ...) is carried as
+// text: a coding in the US Core system with a code it does not define is a
+// false terminology claim, and the HL7 validator rejects it.
 func (m *USCoreMapper) mapCarePlanCategory(category string) []CodeableConcept {
 	// Always include the required "assess-plan" category for US Core
 	categories := []CodeableConcept{
@@ -4354,42 +4388,27 @@ func (m *USCoreMapper) mapCarePlanCategory(category string) []CodeableConcept {
 		},
 	}
 
-	// If additional category provided, add it
+	// If additional category provided, add it as text
 	if category != "" && category != "assess-plan" {
 		catLower := strings.ToLower(strings.TrimSpace(category))
-		catMap := map[string]struct {
-			code    string
-			display string
-		}{
-			"discharge":        {"discharge", "Discharge Plan"},
-			"discharge-plan":   {"discharge", "Discharge Plan"},
-			"hospital":         {"hospital", "Hospital Plan"},
-			"hospital-plan":    {"hospital", "Hospital Plan"},
-			"longitudinal":     {"longitudinal", "Longitudinal Care Plan"},
-			"home-health":      {"home-health", "Home Health Plan"},
-			"homehealth":       {"home-health", "Home Health Plan"},
-			"mental-health":    {"mental-health", "Mental Health Plan"},
-			"mentalhealth":     {"mental-health", "Mental Health Plan"},
-			"community":        {"community", "Community Health Plan"},
-			"community-health": {"community", "Community Health Plan"},
+		displays := map[string]string{
+			"discharge":        "Discharge Plan",
+			"discharge-plan":   "Discharge Plan",
+			"hospital":         "Hospital Plan",
+			"hospital-plan":    "Hospital Plan",
+			"longitudinal":     "Longitudinal Care Plan",
+			"home-health":      "Home Health Plan",
+			"homehealth":       "Home Health Plan",
+			"mental-health":    "Mental Health Plan",
+			"mentalhealth":     "Mental Health Plan",
+			"community":        "Community Health Plan",
+			"community-health": "Community Health Plan",
 		}
-
-		if mapped, ok := catMap[catLower]; ok {
-			categories = append(categories, CodeableConcept{
-				Coding: []Coding{
-					{
-						System:  SystemCarePlanCategory,
-						Code:    mapped.code,
-						Display: mapped.display,
-					},
-				},
-			})
-		} else {
-			// Add as text-only category
-			categories = append(categories, CodeableConcept{
-				Text: category,
-			})
+		text := category
+		if display, ok := displays[catLower]; ok {
+			text = display
 		}
+		categories = append(categories, CodeableConcept{Text: text})
 	}
 
 	return categories
@@ -6654,7 +6673,7 @@ func (m *USCoreMapper) MapLocation(event *events.FacilityLocationEvent) *FHIRLoc
 	if loc.ID != "" {
 		location.Identifier = []Identifier{
 			{
-				System: "urn:ietf:rfc:3986",
+				System: m.sourceIdentifierSystem(),
 				Value:  loc.ID,
 			},
 		}
@@ -6817,7 +6836,7 @@ func (m *USCoreMapper) MapOrganization(event *events.OrganizationEvent) *FHIROrg
 	}
 	if org.ID != "" && org.NPI == "" {
 		organization.Identifier = append(organization.Identifier, Identifier{
-			System: "urn:ietf:rfc:3986",
+			System: m.sourceIdentifierSystem(),
 			Value:  org.ID,
 		})
 	}
@@ -6928,7 +6947,7 @@ func (m *USCoreMapper) MapPractitioner(event *events.PractitionerEvent) *FHIRPra
 	}
 	if prac.ID != "" && prac.NPI == "" {
 		practitioner.Identifier = append(practitioner.Identifier, Identifier{
-			System: "urn:ietf:rfc:3986",
+			System: m.sourceIdentifierSystem(),
 			Value:  prac.ID,
 		})
 	}
@@ -7086,7 +7105,7 @@ func (m *USCoreMapper) MapPractitionerRole(event *events.PractitionerRoleEvent) 
 	if pr.ID != "" {
 		practitionerRole.Identifier = []Identifier{
 			{
-				System: "urn:ietf:rfc:3986",
+				System: m.sourceIdentifierSystem(),
 				Value:  pr.ID,
 			},
 		}
@@ -7184,25 +7203,40 @@ func (m *USCoreMapper) MapPractitionerRole(event *events.PractitionerRoleEvent) 
 func (m *USCoreMapper) mapPractitionerRoleCode(code, codeSystem, display string) CodeableConcept {
 	cc := CodeableConcept{}
 
+	// A code with no stated system is coded only when it is one the HL7
+	// practitioner-role code system defines; otherwise the role is carried
+	// as text, never as an invented member of that system.
 	if code != "" {
 		system := codeSystem
-		if system == "" {
+		if system == "" && practitionerRoleCodes[code] {
 			system = SystemPractitionerRole
 		}
-		cc.Coding = []Coding{
-			{
-				System:  system,
-				Code:    code,
-				Display: display,
-			},
+		if system != "" {
+			cc.Coding = []Coding{
+				{
+					System:  system,
+					Code:    code,
+					Display: display,
+				},
+			}
 		}
 	}
 
-	if display != "" {
+	switch {
+	case display != "":
 		cc.Text = display
+	case len(cc.Coding) == 0:
+		cc.Text = code
 	}
 
 	return cc
+}
+
+// practitionerRoleCodes is the content of
+// http://terminology.hl7.org/CodeSystem/practitioner-role (THO 1.0.1).
+var practitionerRoleCodes = map[string]bool{
+	"doctor": true, "nurse": true, "pharmacist": true,
+	"researcher": true, "teacher": true, "ict": true,
 }
 
 // mapPractitionerRoleSpecialty maps specialty to CodeableConcept.
@@ -7254,7 +7288,7 @@ func (m *USCoreMapper) MapRelatedPerson(event *events.RelatedPersonEvent, patien
 	if rp.ID != "" {
 		relatedPerson.Identifier = []Identifier{
 			{
-				System: "urn:ietf:rfc:3986",
+				System: m.sourceIdentifierSystem(),
 				Value:  rp.ID,
 			},
 		}

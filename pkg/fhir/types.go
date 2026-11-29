@@ -84,9 +84,14 @@ const (
 	SystemUCUM                 = "http://unitsofmeasure.org"
 	SystemAdministrativeGender = "http://hl7.org/fhir/administrative-gender"
 	SystemObservationCategory  = "http://terminology.hl7.org/CodeSystem/observation-category"
-	SystemInterpretation       = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
-	SystemEncounterClass       = "http://terminology.hl7.org/CodeSystem/v3-ActCode"
-	SystemIdentifierType       = "http://terminology.hl7.org/CodeSystem/v2-0203"
+	// SystemDiagnosticServiceSection is HL7 table 0074. The US Core lab
+	// DiagnosticReport profile requires category v2-0074#LAB (its
+	// LaboratorySlice); observation-category has the lowercase "laboratory"
+	// and no "LAB".
+	SystemDiagnosticServiceSection = "http://terminology.hl7.org/CodeSystem/v2-0074"
+	SystemInterpretation           = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+	SystemEncounterClass           = "http://terminology.hl7.org/CodeSystem/v3-ActCode"
+	SystemIdentifierType           = "http://terminology.hl7.org/CodeSystem/v2-0203"
 	// SystemV2PatientClass is HL7 v2 table 0004 (Patient Class), the source
 	// vocabulary of PV1-2.
 	SystemV2PatientClass = "http://terminology.hl7.org/CodeSystem/v2-0004"
@@ -164,7 +169,7 @@ const (
 	SystemCarePlanIntent         = "http://hl7.org/fhir/request-intent"
 	SystemCarePlanActivityStatus = "http://hl7.org/fhir/care-plan-activity-status"
 	SystemGoalLifecycleStatus    = "http://hl7.org/fhir/goal-status"
-	SystemGoalAchievementStatus  = "http://hl7.org/fhir/goal-achievement"
+	SystemGoalAchievementStatus  = "http://terminology.hl7.org/CodeSystem/goal-achievement"
 	SystemGoalCategory           = "http://terminology.hl7.org/CodeSystem/goal-category"
 	SystemGoalPriority           = "http://terminology.hl7.org/CodeSystem/goal-priority"
 
