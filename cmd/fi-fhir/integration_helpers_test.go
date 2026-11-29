@@ -21,6 +21,8 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/minio"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
+
+	"gitlab.flexinfer.ai/libs/fi-fhir/pkg/storage"
 )
 
 // TestInfra holds connection details for integration tests.
@@ -189,6 +191,35 @@ func normalizeMinIOEndpoint(endpoint string) (hostPort string, secure bool) {
 		}
 	}
 	return endpoint, false
+}
+
+// minioStorageConfig builds a storage.MinIOConfig from the same variables
+// provisionInfra reads, FI_FHIR_MINIO_* first and then MINIO_*. It skips rather
+// than falling back to testcontainers so the skip names the variables to set.
+func minioStorageConfig(t *testing.T) storage.MinIOConfig {
+	t.Helper()
+
+	prefix := "FI_FHIR_MINIO_"
+	if os.Getenv(prefix+"ENDPOINT") == "" {
+		prefix = "MINIO_"
+	}
+	rawEndpoint := os.Getenv(prefix + "ENDPOINT")
+	if rawEndpoint == "" {
+		t.Skip("skipping: no MinIO endpoint configured; set FI_FHIR_MINIO_ENDPOINT or MINIO_ENDPOINT (with the matching _ACCESS_KEY, _SECRET_KEY and optional _BUCKET)")
+	}
+
+	endpoint, secure := normalizeMinIOEndpoint(rawEndpoint)
+	bucket := os.Getenv(prefix + "BUCKET")
+	if bucket == "" {
+		bucket = "terminology"
+	}
+	return storage.MinIOConfig{
+		Endpoint:        endpoint,
+		AccessKeyID:     os.Getenv(prefix + "ACCESS_KEY"),
+		SecretAccessKey: os.Getenv(prefix + "SECRET_KEY"),
+		UseSSL:          secure || strings.EqualFold(os.Getenv("MINIO_USE_SSL"), "true"),
+		DefaultBucket:   bucket,
+	}
 }
 
 func waitForPostgres(dsn string, timeout time.Duration) error {
