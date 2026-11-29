@@ -138,7 +138,10 @@ errors to 3 (157 findings to 116) with no new row of any severity, and four
 rows went to the Mills lane (Now, first subsection). The same day's read of
 the Now list against the code found five bullets still open for rows that
 had merged, and two whose work had landed in September; they are ticked
-below with the evidence.
+below with the evidence. Slice 5.1c-γ merged that day as [MR !323](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/323)
+(`61412f95b`, train pipeline 41612 after one runner-failure eviction), and
+production and the demo run `v0.2.41628`, the first main build that
+carries it.
 
 ## Delivered — Sprint 6 and clinical delivery (2026-09-20)
 
@@ -587,25 +590,30 @@ rebase rows that overlap. Four rows with disjoint files went to the Mills
 lane; each names its row id here, and its bullet below is updated when it
 merges.
 
-- [ ] **Deprecate the legacy `events`, `patientTimeline` and `eventStatistics`
-  query fields (`internal/api/graphql/schema.graphql`)** — in the lane as
-  `bl-fifhir-deprecate-legacy-event-query-fields-202611`; step one of the
+- [x] **Deprecate the legacy `events`, `patientTimeline` and `eventStatistics`
+  query fields (`internal/api/graphql/schema.graphql`)** — closed 2026-11-29
+  by [MR !326](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/326) (`2bc9680e3`, row
+  `bl-fifhir-deprecate-legacy-event-query-fields-202611`, train pipeline
+  41629, no hand on the row); step one of the
   Then item "Retire the legacy event GraphQL fields". `eventStream` is out
   of scope while `RuntimeOutputPanel.svelte` still subscribes to it.
-- [ ] **MinIO provider integration test for `pkg/storage`
-  (`cmd/fi-fhir/storage_provider_integration_test.go`)** — in the lane as
-  `bl-fifhir-storage-provider-minio-integration-test-202611` (issue #18,
+- [x] **MinIO provider integration test for `pkg/storage`
+  (`cmd/fi-fhir/storage_provider_integration_test.go`)** — closed 2026-11-29
+  by [MR !325](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/325) (`1f77446cd`, row
+  `bl-fifhir-storage-provider-minio-integration-test-202611`, train pipeline
+  41623; reviewed under the spec-touching hold, with the test run twice
+  against the CI-pinned MinIO image before release; issue #18,
   speclet `.loom/26`): the seven provider operations against the service
   container `test:integration` already starts, twice in a row.
 - [ ] **Report static-registry entries that do not resolve
   (`internal/integration/lifecycle/authoring/registry.go`)** — in the lane as
-  `bl-fifhir-registry-artifacts-report-omitted-entries-202611`, queued behind
-  the deprecation row (both regenerate `generated.go`) and declared against
-  the protected `operation_authorization_roles.go`, so it waits for a human
-  hand-off. From "Definition authoring follow-ups" below.
+  `bl-fifhir-registry-artifacts-report-omitted-entries-202611`, declared
+  against the protected `operation_authorization_roles.go`, so it waits for
+  a human hand-off (the deprecation row it was queued behind has merged). From "Definition authoring follow-ups" below.
 - [ ] **Correlation key `secretKeyRef` in `deploy/helm/fi-fhir` and
   `deploy/kubernetes/base`** — in the lane as
-  `bl-fifhir-correlation-key-deploy-secretref-202611` (protected `deploy/**`).
+  `bl-fifhir-correlation-key-deploy-secretref-202611` (protected `deploy/**`):
+  [MR !324](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/324) is green and held for human review.
   The gitops SOPS secret stays with Cody.
 
 ### Mills push (2026-11-03)
@@ -1075,8 +1083,9 @@ have landed).
   lifecycle catalog, which removes the two-truths hazard, stays with the
   configuration-plane spec below.
 - [ ] **Retire the legacy event GraphQL fields** — step one, `@deprecated`
-  on the three caller-less query fields, is in the lane as
-  `bl-fifhir-deprecate-legacy-event-query-fields-202611` (2026-11-29).
+  on the three caller-less query fields, merged 2026-11-29 as [MR !326](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/326).
+  Left: `eventStream` (still subscribed by `RuntimeOutputPanel.svelte`) and
+  the removal itself.
   `events`,
   `patientTimeline` and `eventStatistics` have no IDE caller since
   [MR !269](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/269); `eventStream` is referenced only by HL7 intake's **Live events**
@@ -1260,7 +1269,7 @@ list is the working backlog; these are the standing placeholders.
 | #15 | Organize test data and edge-case fixtures | Open; edilint's generator (`gen 837p`, `gen 835`, `--defect`) is the first concrete slice, in the lane as `bl-fifhir-edi-fixtures-from-edilint-gen-202611` (2026-11-03), merged 2026-11-04 as [MR !299](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/299) (`252777436`: generated 837P/835 corpus, four envelope defects, table-driven parser tests); the issue stays open for the remaining formats. |
 | #16 | UI accessibility, keyboard shortcuts, bulk operations | Partly delivered (Cmd/Ctrl+K from inputs and editors, focus on tab close); the remaining E-4 review nits are in Now. |
 | #17 | Terminology approval workflow for autoroute suggestions | Open; speclet `.loom/27`. |
-| #18 | Expand storage provider integration tests | Open; speclet `.loom/26`. The provider-contract test is in the lane as `bl-fifhir-storage-provider-minio-integration-test-202611` (2026-11-29); the ETL sink and source paths stay open. |
+| #18 | Expand storage provider integration tests | Open; speclet `.loom/26`. The provider-contract test merged 2026-11-29 as [MR !325](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/325); the ETL sink and source paths stay open. |
 | #25 | UI npm audit highs fail every Mills train; move the UI to SvelteKit 3 | Delivered by [MR !319](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/319) on 2026-11-26; closed 2026-11-29 with that note. |
 | #8 | Execute next-wave enhancements backlog | Placeholder superseded by this file. Candidate to close. |
 | #4 | Dependency Dashboard (Renovate) | Renovate's npm updates never refresh the lockfile, so they are unmergeable by construction; the Go updates are fine. |
