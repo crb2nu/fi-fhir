@@ -3455,6 +3455,17 @@ type IntegrationRegistryArtifact {
   format: String!
 }
 
+"""
+One static-registry entry integrationRegistryArtifacts does not offer, because
+a definition could never bind it. reason is a bounded code, never error text:
+ENTRY_UNKNOWN, ENTRY_INVALID, FORMAT_UNSUPPORTED, DIGEST_MISMATCH,
+PAIR_UNRESOLVED or UNKNOWN.
+"""
+type IntegrationRegistryOmission {
+  integrationId: ID!
+  reason: String!
+}
+
 type IntegrationDefinitionDraftResult {
   """Null exactly when a blocking problem was found; nothing was written then."""
   definition: IntegrationDefinitionDetail
@@ -3542,6 +3553,7 @@ extend type Query {
   integrationDefinitions(includeRetired: Boolean): [IntegrationDefinition!]!
   integrationDefinition(definitionId: ID!, revisionId: ID!): IntegrationDefinitionDetail
   integrationRegistryArtifacts: [IntegrationRegistryArtifact!]!
+  integrationRegistryOmissions: [IntegrationRegistryOmission!]!
 }
 
 extend type Mutation {

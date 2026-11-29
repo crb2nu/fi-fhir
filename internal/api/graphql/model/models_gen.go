@@ -798,6 +798,15 @@ type IntegrationRegistryArtifact struct {
 	Format        string                       `json:"format"`
 }
 
+// One static-registry entry integrationRegistryArtifacts does not offer, because
+// a definition could never bind it. reason is a bounded code, never error text:
+// ENTRY_UNKNOWN, ENTRY_INVALID, FORMAT_UNSUPPORTED, DIGEST_MISMATCH,
+// PAIR_UNRESOLVED or UNKNOWN.
+type IntegrationRegistryOmission struct {
+	IntegrationID string `json:"integrationId"`
+	Reason        string `json:"reason"`
+}
+
 type IntegrationSecretReference struct {
 	// env, file, vault, aws-ssm, or k8s.
 	Provider string  `json:"provider"`
