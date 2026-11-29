@@ -411,6 +411,7 @@ func projectTestEventFor(t *testing.T, eventType events.EventType) any {
 				Value: "12.5", Unit: "10*3/uL", Status: "final",
 				ObservationTime: time.Date(2026, 7, 14, 15, 30, 0, 0, time.UTC),
 			},
+			ReportedAt: time.Date(2026, 7, 14, 15, 45, 0, 0, time.UTC),
 		}
 	default:
 		admit := projectTestAdmit()

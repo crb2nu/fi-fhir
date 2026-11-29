@@ -905,10 +905,18 @@ have landed).
   observation times). Rules pinned in `pkg/fhir/official_findings_test.go`;
   account in `docs/planning/FHIR-CONFORMANCE-MATRIX.md` §5.2. VSAC-bound
   value sets stay "not found" warnings under `-tx n/a` by decision. The
-  three errors left are the next two bullets.
-- [ ] **Carry the lab report time on `LabResultEvent` (OBR-22, else MSH-7) and
+  three errors it left are the next two bullets.
+- [x] **Carry the lab report time on `LabResultEvent` (OBR-22, else MSH-7) and
   map it to `DiagnosticReport.issued` (`internal/parser/hl7v2/parser.go`,
-  `pkg/events/events.go`, `pkg/fhir/mapper.go`)** — the two `us-core-9`
+  `pkg/events/events.go`, `pkg/fhir/mapper.go`)** — closed 2026-11-29
+  (`changelog.d/lab-report-time-issued-us-core-9.added.md`): `ReportedAt`
+  (`reported_at`) is on the event, the ORU^R01 parser reads OBR-22 then
+  MSH-7 with the strict date/time grammar, and the ledger is at 114
+  findings with 1 error. The durable payload round-trips the field
+  (`TestFHIRDestination_LabReportTimeRoundTripsThroughTheDurablePayload`);
+  an older binary cannot decode a lab payload a newer one wrote, which
+  matters only for a rollback with lab results still queued. As written:
+  the two `us-core-9`
   errors left in the official-validator ledger. The event has no report
   time, and `EventMeta.Timestamp` is the processing time for a lab result
   (`events.NewEventMeta`), so mapping it made Bundles differ on every
@@ -918,7 +926,7 @@ have landed).
   FHIR_OFFICIAL_UPDATE=1`; it needs a JRE, so it is a session's row, not a
   lane row). Check the durable payload redaction list admits the new field.
 - [ ] **Decide the default MRN identifier system (`pkg/fhir/mapper.go`
-  `NewUSCoreMapper`, `IdentifierSystemMap["MR"]`)** — the third error left in
+  `NewUSCoreMapper`, `IdentifierSystemMap["MR"]`)** — the one error left in
   the official-validator ledger. An `MR` identifier with no assigning
   authority is emitted under `http://hospital.example.org/mrn`, an example
   URL, in any deployment whose profile configures no authority. It is part

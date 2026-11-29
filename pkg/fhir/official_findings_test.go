@@ -29,18 +29,15 @@ func TestMapLabResult_CategoryIsDiagnosticServiceSectionLAB(t *testing.T) {
 }
 
 // us-core-8: a final report carries effective[x] when the source states an
-// observation time. issued (us-core-9) is never set from EventMeta.Timestamp,
-// which for a lab result is the processing time and would make the Bundle
-// differ on every replay of the same message.
-func TestMapLabResult_EffectiveFromObservationTimesAndNoInventedIssued(t *testing.T) {
+// observation time.
+func TestMapLabResult_EffectiveFromObservationTimes(t *testing.T) {
 	early := time.Date(2026, 8, 9, 14, 0, 0, 0, time.UTC)
 	late := time.Date(2026, 8, 9, 14, 30, 0, 0, time.UTC)
 	lab := func(primary time.Time, observed ...time.Time) *events.LabResultEvent {
 		event := &events.LabResultEvent{
-			EventMeta: events.EventMeta{Timestamp: time.Date(2026, 8, 9, 15, 0, 0, 0, time.UTC)},
-			Patient:   events.Patient{MRN: "MRN-1"},
-			Test:      events.LabTest{LOINCCode: "58410-2"},
-			Result:    events.LabValue{Status: "final", ObservationTime: primary},
+			Patient: events.Patient{MRN: "MRN-1"},
+			Test:    events.LabTest{LOINCCode: "58410-2"},
+			Result:  events.LabValue{Status: "final", ObservationTime: primary},
 		}
 		for _, at := range observed {
 			event.Results = append(event.Results, events.LabObservation{
@@ -66,10 +63,34 @@ func TestMapLabResult_EffectiveFromObservationTimesAndNoInventedIssued(t *testin
 			if report.EffectiveDateTime != tc.wantEffective {
 				t.Errorf("effectiveDateTime = %q, want %q", report.EffectiveDateTime, tc.wantEffective)
 			}
-			if report.Issued != nil {
-				t.Errorf("issued = %v, want absent: the event carries no report time", report.Issued)
-			}
 		})
+	}
+}
+
+// us-core-9: issued is the report time the source stated (ReportedAt), and
+// only that. EventMeta.Timestamp is the processing time for a lab result, so
+// using it would make the Bundle differ on every replay of the same message.
+func TestMapLabResult_IssuedIsTheSourceReportTime(t *testing.T) {
+	processed := time.Date(2026, 8, 9, 15, 0, 0, 0, time.UTC)
+	reported := time.Date(2026, 8, 9, 14, 45, 0, 0, time.UTC)
+	lab := func(reportedAt time.Time) *events.LabResultEvent {
+		return &events.LabResultEvent{
+			EventMeta:  events.EventMeta{Timestamp: processed},
+			Patient:    events.Patient{MRN: "MRN-1"},
+			Test:       events.LabTest{LOINCCode: "58410-2"},
+			Result:     events.LabValue{Status: "final"},
+			ReportedAt: reportedAt,
+		}
+	}
+
+	report, _ := NewUSCoreMapper().MapLabResult(lab(reported))
+	if report.Issued == nil || !report.Issued.Equal(reported) {
+		t.Fatalf("issued = %v, want the report time %v", report.Issued, reported)
+	}
+
+	report, _ = NewUSCoreMapper().MapLabResult(lab(time.Time{}))
+	if report.Issued != nil {
+		t.Fatalf("issued = %v with no report time, want absent (never the processing time %v)", report.Issued, processed)
 	}
 }
 
