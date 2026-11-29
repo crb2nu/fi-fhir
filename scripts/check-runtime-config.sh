@@ -342,6 +342,7 @@ root = pathlib.Path(sys.argv[1])
 env_name = re.compile(r"""\bname\s*:\s*["']?FI_FHIR_TELEMETRY_CORRELATION_KEY\b["']?\s*$""")
 direct = re.compile(r"""FI_FHIR_TELEMETRY_CORRELATION_KEY\b["']?\s*[=:]\s*\S""")
 env_value = re.compile(r"\bvalue\s*:")
+inline = re.compile(r"FI_FHIR_TELEMETRY_CORRELATION_KEY\b.*\bvalue\s*:")
 failures = []
 for path in sorted(p for p in (root / "deploy").rglob("*") if p.is_file()):
     pending = False
@@ -350,7 +351,8 @@ for path in sorted(p for p in (root / "deploy").rglob("*") if p.is_file()):
         if not line:
             continue
         named = bool(env_name.search(line))
-        if (not named and direct.search(line)) or (pending and env_value.search(line)):
+        literal = (not named and direct.search(line)) or inline.search(line)
+        if literal or (pending and env_value.search(line)):
             failures.append(f"{path.relative_to(root)}:{number}: {raw.strip()}")
         pending = named
 if failures:
