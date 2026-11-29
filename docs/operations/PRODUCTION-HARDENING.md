@@ -635,9 +635,16 @@ still apply.
   or the log archive. With the key, reversing it also needs the serve secret.
 - **Where the key lives.** It is a serve secret (32 or more bytes; generate one
   with `openssl rand -hex 32`). Keep it with the other serve secrets, never
-  alongside the trace collector or the log archive. Wiring it into the
-  Kubernetes and Helm secrets is a pending follow-up, so for now set it in the
-  serve environment directly.
+  alongside the trace collector or the log archive. Create it as a Secret, for
+  example `kubectl create secret generic fi-fhir-telemetry
+  --from-literal=correlation-key="$(openssl rand -hex 32)"`. The Kubernetes
+  base already reads `correlation-key` from `fi-fhir-telemetry` through an
+  optional `secretKeyRef`, and the Helm chart renders the same reference once
+  `config.observability.correlationKeySecret.name` names the Secret (`key`
+  defaults to `correlation-key`). Without the Secret, both start as before:
+  digests stay unkeyed `sha256:` and serve logs the startup warning. No
+  manifest may carry the key as a literal `value:`; the `lint:runtime-config`
+  check fails if one does.
 - **Truncation.** The tag is truncated to 128 bits. That makes accidental
   collisions negligible at any realistic header volume, halves the indexed value,
   and makes it obvious the tag is not a plain hash of a known space.

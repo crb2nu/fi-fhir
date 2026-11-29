@@ -116,6 +116,15 @@ spec:
             - name: FI_FHIR_TRACING_SAMPLER
               value: {{ .Values.config.observability.tracingSampler | quote }}
             {{- end }}
+            {{- with .Values.config.observability.correlationKeySecret }}
+            {{- if .name }}
+            - name: FI_FHIR_TELEMETRY_CORRELATION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name | quote }}
+                  key: {{ .key | default "correlation-key" | quote }}
+            {{- end }}
+            {{- end }}
 
             {{- if .Values.config.database.enabled }}
             # Database configuration

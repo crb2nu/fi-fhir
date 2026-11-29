@@ -122,6 +122,15 @@ config:
     tracingEnabled: false
     tracingEndpoint: ""
     tracingSampler: 0.1
+    # Optional key for the keyed correlation_id digest. Name an existing
+    # Secret to render FI_FHIR_TELEMETRY_CORRELATION_KEY from it; leave name
+    # empty and serve keeps the unkeyed sha256: digest and warns at startup.
+    # The Secret value must be the hex or base64 encoding of at least 32
+    # random bytes (openssl rand -hex 32); a raw passphrase is refused at
+    # startup. Never commit the live value.
+    correlationKeySecret:
+      name: ""
+      key: "correlation-key"
 
   # Database connection (if using database action)
   database:
