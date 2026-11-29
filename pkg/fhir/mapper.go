@@ -499,14 +499,17 @@ func (m *USCoreMapper) MapLabResult(event *events.LabResultEvent) (*DiagnosticRe
 	// observation time, else the earliest one any observation carries
 	// (us-core-8 stays unmet, and visible, for a source that states none).
 	//
-	// issued is deliberately not set. It is when the report was released
-	// (OBR-22), which LabResultEvent does not carry, and EventMeta.Timestamp
-	// is no substitute: for a lab result the parser stamps it with the
-	// processing time, so a Bundle built from it would differ on every replay
-	// of the same message. us-core-9 stays an official-validator ledger row
-	// until the event carries the report time.
+	// issued is when the source released the report (us-core-9), which the
+	// event carries as ReportedAt. EventMeta.Timestamp is never used for it:
+	// for a lab result the parser stamps that with the processing time, so a
+	// Bundle built from it would differ on every replay of the same message.
+	// A source that states no report time leaves issued absent, and visible.
 	if effective := labReportEffectiveTime(event); !effective.IsZero() {
 		report.EffectiveDateTime = effective.Format(time.RFC3339)
+	}
+	if !event.ReportedAt.IsZero() {
+		issued := event.ReportedAt
+		report.Issued = &issued
 	}
 
 	if event.OrderingProvider != nil {

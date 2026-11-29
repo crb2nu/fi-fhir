@@ -474,12 +474,14 @@ const conformanceSource = "main-hospital-adt"
 
 func conformanceLabResultEvent() *events.LabResultEvent {
 	return &events.LabResultEvent{
-		// An ORU^R01 states when each result was observed (OBX-14 or OBR-7); a
-		// final report without it would not be the shape a shipped parser
+		// An ORU^R01 states when each result was observed (OBX-14 or OBR-7)
+		// and when the report was released (OBR-22, else MSH-7); a final
+		// report without them would not be the shape a shipped parser
 		// produces.
-		Patient: events.Patient{MRN: "MRN-000123"},
-		Test:    events.LabTest{LOINCCode: "58410-2", Description: "CBC panel"},
-		Result:  events.LabValue{Status: "final"},
+		Patient:    events.Patient{MRN: "MRN-000123"},
+		Test:       events.LabTest{LOINCCode: "58410-2", Description: "CBC panel"},
+		Result:     events.LabValue{Status: "final"},
+		ReportedAt: time.Date(2026, 8, 9, 15, 0, 0, 0, time.UTC),
 		Results: []events.LabObservation{
 			{
 				Test: events.LabTest{LOINCCode: "6690-2", Description: "Leukocytes"},

@@ -31,6 +31,7 @@
     "reference": "Patient/MRN-000123"
   },
   "effectiveDateTime": "2026-08-09T14:30:00Z",
+  "issued": "2026-08-09T15:00:00Z",
   "result": [
     {
       "reference": "Observation/obs-1"

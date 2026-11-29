@@ -554,15 +554,22 @@ practitioner role (`pd-1`); observation times on the lab result; and an
 attachment URL outside the example domains. The rules are
 pinned in Go by `pkg/fhir/official_findings_test.go`.
 
-**Three errors are left, on purpose.** Two are `us-core-9` (`issued` on the
-final lab report, in the fixture and in the delivered Bundle). `issued` is
-when the report was released, OBR-22 in an ORU^R01, and `LabResultEvent`
-does not carry it. The only time on the event, `EventMeta.Timestamp`, is for
-a lab result the moment the parser ran, so a Bundle built from it differs on
-every replay of the same message; this slice tried exactly that, and
+**Three errors were left by that slice, on purpose, and two have since
+closed.** Two were `us-core-9` (`issued` on the final lab report, in the
+fixture and in the delivered Bundle). `issued` is when the report was
+released, OBR-22 in an ORU^R01, and `LabResultEvent` did not carry it. The
+only time on the event, `EventMeta.Timestamp`, is for a lab result the
+moment the parser ran, so a Bundle built from it differs on every replay of
+the same message; the slice tried exactly that, and
 `TestPreviewBundleIsDeterministic` and the durable round-trip test refused
-it. Closing `us-core-9` therefore starts in the parser and the event, not
-in the mapper. The third: `Patient.identifier.system` is
+it. The follow-up the same day started where it had to, in the parser and
+the event: `LabResultEvent.ReportedAt` (`reported_at`) is OBR-22, else
+MSH-7, parsed with the strict HL7 date/time grammar, required to the
+minute, never the processing time, and the mapper sets `issued` from it and
+from nothing else. A source that states neither still fails `us-core-9`,
+visibly. The ledger after it: **114 findings, 1 error** (mapper fixtures
+1/53/24, delivered Bundles 0/29/7 as error/warning/information). The
+error that remains: `Patient.identifier.system` is
 `http://hospital.example.org/mrn` in `mapper/patient.json` because that is
 `NewUSCoreMapper`'s built-in default for an `MR` identifier with no assigning
 authority, not fixture data. Configuring the fixture's mapper would hide it.
@@ -572,7 +579,7 @@ on a server that already holds them; that is a decision with a migration, and
 it stays a ledger row until it is made.
 
 **What is still not certified.** This is evidence, not a certificate, and the
-ledger is not a pass: it records three errors and holds them still. No terminology
+ledger is not a pass: it records one error and holds it still. No terminology
 server — external code-system and value-set membership is unchecked by design.
 Only the outbound surface (§6 stays out of scope), and only the resources the
 mapper fixtures and the 11 projectable event types produce. SMART App Launch

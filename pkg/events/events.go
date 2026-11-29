@@ -737,7 +737,14 @@ type LabResultEvent struct {
 	Results          []LabObservation `json:"results,omitempty"` // All observations (for multi-OBX)
 	IsCritical       bool             `json:"is_critical"`
 	Encounter        *Encounter       `json:"encounter,omitempty"`
-	RawPayload       json.RawMessage  `json:"raw_payload,omitempty"`
+	// ReportedAt is when the source released this version of the report: in
+	// an ORU^R01, OBR-22 (results reported / status changed), else the
+	// message time (MSH-7). It is zero when the source states neither. It is
+	// always source-derived, never the processing time (EventMeta.Timestamp
+	// is, for a lab result), so the same message yields the same value on
+	// every parse and replay.
+	ReportedAt time.Time       `json:"reported_at,omitzero"`
+	RawPayload json.RawMessage `json:"raw_payload,omitempty"`
 }
 
 // AppointmentEvent is emitted for scheduling events.

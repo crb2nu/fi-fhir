@@ -249,6 +249,8 @@ export interface LabResultEvent extends EventMeta {
   specimen_id?: string;
   performing_lab?: string;
   is_critical: boolean;
+  /** When the source released this version of the report (OBR-22, else MSH-7); RFC 3339. */
+  reported_at?: string;
 }
 
 export interface AppointmentEvent extends EventMeta {
