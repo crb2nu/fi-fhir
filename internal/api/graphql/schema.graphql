@@ -526,7 +526,7 @@ type Query {
     first: Int = 100
     after: String
     orderBy: EventOrderBy
-  ): EventConnection!
+  ): EventConnection! @deprecated(reason: "Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries.")
 
   # Get patient by MRN
   patient(mrn: ID!): Patient
@@ -1312,10 +1312,10 @@ extend type Query {
     fromTimestamp: DateTime
     toTimestamp: DateTime
     limit: Int = 100
-  ): PatientTimeline
+  ): PatientTimeline @deprecated(reason: "Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries.")
 
   # Get event statistics
-  eventStatistics: EventStatistics!
+  eventStatistics: EventStatistics! @deprecated(reason: "Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries.")
 
   # Get active encounters (current census)
   activeEncounters(

@@ -439,6 +439,18 @@ Implementation: `internal/api/graphql/resolvers/schema.resolvers.go`,
 `internal/api/graphql/resolvers/legacy_containment_test.go`, and
 `cmd/fi-fhir/main.go`.
 
+### Deprecated fields
+
+`Query.events`, `Query.patientTimeline` and `Query.eventStatistics` carry
+`@deprecated`. They read the legacy projection store, which `serve` no longer
+writes, and no UI document selects them. Use the operator canonical-event
+queries (`operatorCanonicalEvents`) instead. The fields still resolve; this is
+the first step of retiring the legacy event read paths, not a removal.
+
+`eventStream` and `event(id:)` are deliberately not deprecated: the IDE runtime
+output panel still subscribes to `eventStream`, and `event(id:)` is outside
+this step.
+
 ## Verification
 
 Focused local checks for this boundary:
