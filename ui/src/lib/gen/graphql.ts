@@ -2787,7 +2787,9 @@ export type Query = {
   debugSession: Maybe<DebugSession>;
   engineRuntime: EngineRuntime;
   event: Maybe<Event>;
+  /** @deprecated Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries. */
   eventStatistics: EventStatistics;
+  /** @deprecated Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries. */
   events: EventConnection;
   explainWarnings: Array<ExplainedWarning>;
   explainWorkflow: WorkflowExplanation;
@@ -2822,6 +2824,7 @@ export type Query = {
   parsePreview: ParseResult;
   parsePreviewWithProfile: ParseResult;
   patient: Maybe<Patient>;
+  /** @deprecated Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries. */
   patientTimeline: Maybe<PatientTimeline>;
   patients: PatientConnection;
   pendingAutorouteStats: PendingAutorouteStats;
