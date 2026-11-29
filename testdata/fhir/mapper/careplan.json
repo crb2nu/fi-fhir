@@ -18,13 +18,7 @@
       ]
     },
     {
-      "coding": [
-        {
-          "system": "http://hl7.org/fhir/us/core/CodeSystem/careplan-category",
-          "code": "discharge",
-          "display": "Discharge Plan"
-        }
-      ]
+      "text": "Discharge Plan"
     }
   ],
   "title": "Diabetes Management Plan",

@@ -74,9 +74,11 @@ and a reader could reasonably infer more than is true:
   fixtures and the delivered Bundles offline in CI — invariants, slicing,
   datatype rules and local code-system membership included, external
   terminology not — and holds every finding to an exact-equality ledger that
-  still records errors. It does not close item 7 of the evidence list below:
-  the FHIR ledger still records errors, and SMART App Launch and Bulk Data have
-  no evidence at all.
+  still records three errors after Slice 5.1c-γ (2026-11-29), down from 28:
+  `issued` on the lab report, twice, and the mapper's built-in example MRN
+  system. It does not close item 7 of the
+  evidence list below: the FHIR ledger is not clean, and SMART App Launch and
+  Bulk Data have no evidence at all.
 
 The alternative — pinning all constants to `|9.0.0` and requiring an exact match —
 was rejected in 5.1a. Without a package-resolution step a pinned constant asserts
@@ -96,7 +98,7 @@ that violated base R4 as well as US Core. The empty ledger is still held to
 exact equality by `make fhir-structural`, so a violation that reappears fails
 the build, and the official validator independently reports no cardinality
 finding on the same fixtures. That is cardinality only: the official
-validator's ledger still records errors of other kinds
+validator's ledger still records three errors of other kinds
 (`docs/planning/FHIR-CONFORMANCE-MATRIX.md` §5.2). A reader sizing up this row
 should read §5.1 and §5.2 before quoting the standards row.
 

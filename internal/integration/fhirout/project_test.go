@@ -77,7 +77,7 @@ func TestProjectAdmissionKeysAndConditionalBundle(t *testing.T) {
 		t.Fatalf("ResourceTypes = %v", got)
 	}
 	patient, encounter := projection.Resources[0], projection.Resources[1]
-	if patient.Key != (fhir.Identifier{System: "urn:oid:1.2.3", Value: "MRN-000123"}) {
+	if patient.Key != (fhir.Identifier{System: "urn:oid:2.16.840.1.113883.19.5", Value: "MRN-000123"}) {
 		t.Fatalf("Patient key = %+v, want the profile-mapped system and the MRN", patient.Key)
 	}
 	if encounter.Key != (fhir.Identifier{System: "urn:fi-fhir:source:adt-east", Value: "VISIT-000123"}) {
@@ -366,7 +366,7 @@ func projectTestAdmit() *events.PatientAdmitEvent {
 		Patient: events.Patient{
 			MRN: "MRN-000123",
 			Identifiers: events.IdentifierSet{Identifiers: []events.Identifier{
-				{Value: "MRN-000123", Type: "MR", System: "urn:oid:1.2.3", Assigner: "HOSP"},
+				{Value: "MRN-000123", Type: "MR", System: "urn:oid:2.16.840.1.113883.19.5", Assigner: "HOSP"},
 			}},
 			FamilyName:  "Alpha",
 			GivenName:   "Ada",
@@ -407,7 +407,10 @@ func projectTestEventFor(t *testing.T, eventType events.EventType) any {
 			EventMeta: projectTestMeta(eventType),
 			Patient:   events.Patient{MRN: "MRN-000123"},
 			Test:      events.LabTest{LOINCCode: "6690-2", Description: "Leukocytes", OrderID: "ORD-1"},
-			Result:    events.LabValue{Value: "12.5", Unit: "10*3/uL", Status: "final"},
+			Result: events.LabValue{
+				Value: "12.5", Unit: "10*3/uL", Status: "final",
+				ObservationTime: time.Date(2026, 7, 14, 15, 30, 0, 0, time.UTC),
+			},
 		}
 	default:
 		admit := projectTestAdmit()
