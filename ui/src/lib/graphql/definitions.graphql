@@ -166,6 +166,11 @@ query IntegrationRegistryArtifacts {
     sourceId
     format
   }
+  # Entries the artifacts above omit; reason is a bounded code, never error text.
+  integrationRegistryOmissions {
+    integrationId
+    reason
+  }
 }
 
 # The compiled connections a definition can bind: each connection's latest
