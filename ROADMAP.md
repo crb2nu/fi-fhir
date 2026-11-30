@@ -588,7 +588,8 @@ Two tracks. Slice 5.1c-γ ran as one session, because every fix goes through
 `pkg/fhir/mapper.go` and the exact-equality ledger and the lane does not
 rebase rows that overlap. Four rows with disjoint files went to the Mills
 lane; each names its row id here, and its bullet below is updated when it
-merges.
+merges. All four had merged by the end of the day, as had the session's
+two slices.
 
 - [x] **Deprecate the legacy `events`, `patientTimeline` and `eventStatistics`
   query fields (`internal/api/graphql/schema.graphql`)** — closed 2026-11-29
@@ -605,16 +606,33 @@ merges.
   against the CI-pinned MinIO image before release; issue #18,
   speclet `.loom/26`): the seven provider operations against the service
   container `test:integration` already starts, twice in a row.
-- [ ] **Report static-registry entries that do not resolve
-  (`internal/integration/lifecycle/authoring/registry.go`)** — in the lane as
-  `bl-fifhir-registry-artifacts-report-omitted-entries-202611`, declared
-  against the protected `operation_authorization_roles.go`, so it waits for
-  a human hand-off (the deprecation row it was queued behind has merged). From "Definition authoring follow-ups" below.
-- [ ] **Correlation key `secretKeyRef` in `deploy/helm/fi-fhir` and
-  `deploy/kubernetes/base`** — in the lane as
-  `bl-fifhir-correlation-key-deploy-secretref-202611` (protected `deploy/**`):
-  [MR !324](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/324) is green and held for human review.
-  The gitops SOPS secret stays with Cody.
+- [x] **Report static-registry entries that do not resolve
+  (`internal/integration/lifecycle/authoring/registry.go`)** — closed
+  2026-11-29 by [MR !329](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/329) (`db7bf3c30`, row
+  `bl-fifhir-registry-artifacts-report-omitted-entries-202611`; its branch
+  was cut from main's tip, so the queue merged it on the merge request's
+  own green pipeline 41649 without a train). Released for start and for
+  merge by Cody under the protected-path hold: it adds one `operatorRead`
+  entry to `operation_authorization_roles.go`, and the row's scope was
+  amended once to admit `operation_authorization_roles_test.go`, whose
+  counts the new field moves. `(*Registry).Omissions` gives each omitted
+  integration id a bounded reason code chosen by error identity, GraphQL
+  gains `integrationRegistryOmissions`, and the new-definition form lists
+  the entries it cannot offer. `integrationRegistryArtifacts` is unchanged.
+  From "Definition authoring follow-ups" below.
+- [x] **Correlation key `secretKeyRef` in `deploy/helm/fi-fhir` and
+  `deploy/kubernetes/base`** — closed 2026-11-29 by
+  [MR !324](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/324) (`7b9bba658`, row
+  `bl-fifhir-correlation-key-deploy-secretref-202611`, train pipeline
+  41668; protected `deploy/**`, released by Cody after review). The first
+  train, 41665, was evicted when `lint:fmt` and `lint:runtime-config` died
+  at `apk add` on a runner DNS error; the readmit needed a green branch
+  pipeline at the head (41667), which the lane had not left. The chart
+  renders the reference only when a Secret name is set and the base marks
+  its reference optional, so a deployment without the Secret starts as
+  before, and `scripts/check-runtime-config.sh` now refuses a literal key
+  anywhere under `deploy/`. The gitops SOPS secret stays with Cody; until
+  it exists production still sets no key (Now item below).
 
 ### Mills push (2026-11-03)
 
@@ -669,8 +687,12 @@ have landed).
   repository without the never-rule is also safe.
 - [ ] **Wire `FI_FHIR_TELEMETRY_CORRELATION_KEY` into production (gitops SOPS
   secret + `secretKeyRef`, `deploy/helm/fi-fhir`, `deploy/kubernetes`)** —
-  the repository's deploy half is in the lane as
-  `bl-fifhir-correlation-key-deploy-secretref-202611` (2026-11-29); the code half (`_FILE` variant and the key-format check in
+  the repository's deploy half merged 2026-11-29 as
+  [MR !324](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/324) (`7b9bba658`, row
+  `bl-fifhir-correlation-key-deploy-secretref-202611`), an optional
+  `secretKeyRef` in the Helm chart and the Kubernetes base, so what is left
+  is the gitops half: the SOPS secret and the `secretKeyRef` in
+  `k3s/fi-fhir/fi-fhir-api.yaml`; the code half (`_FILE` variant and the key-format check in
   `cmd/fi-fhir/serve_tracing.go`) merged 2026-11-04 as [MR !295](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/295) (`d1e23bebf`, row
   `bl-fifhir-correlation-key-file-variant-and-format-202611`, train pipeline 37572):
   `FI_FHIR_TELEMETRY_CORRELATION_KEY_FILE` through the shared secret helper and a
@@ -843,7 +865,7 @@ have landed).
   `serve` loads the batch source's credentials for the REAL check before it
   knows whether definition authoring is composed. Closed or moved on
   2026-11-29: the registry entries `integrationRegistryArtifacts` omits are
-  the lane row `bl-fifhir-registry-artifacts-report-omitted-entries-202611`
+  reported since [MR !329](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/329)
   (Sprint above); and the planner refusal no longer says "--destination
   artifacts" in the IDE, because `authoring/service.go` writes its own
   "not among the chosen destinations" problem since the !268 review fixes
