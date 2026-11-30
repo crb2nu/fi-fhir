@@ -127,6 +127,27 @@ func (r *queryResolver) integrationRegistryArtifacts(ctx context.Context) ([]mod
 	return projected, nil
 }
 
+// integrationRegistryOmissions projects only the bounded reason code: the
+// error behind it can carry file paths.
+func (r *queryResolver) integrationRegistryOmissions(ctx context.Context) ([]model.IntegrationRegistryOmission, error) {
+	service, err := r.definitionAuthoring()
+	if err != nil {
+		return nil, definitionAuthoringError(err)
+	}
+	omissions, err := service.RegistryOmissions(ctx)
+	if err != nil {
+		return nil, definitionAuthoringError(err)
+	}
+	projected := make([]model.IntegrationRegistryOmission, 0, len(omissions))
+	for _, omission := range omissions {
+		projected = append(projected, model.IntegrationRegistryOmission{
+			IntegrationID: omission.IntegrationID,
+			Reason:        string(omission.Reason),
+		})
+	}
+	return projected, nil
+}
+
 func (r *mutationResolver) validateIntegrationDefinitionDraft(ctx context.Context, input model.IntegrationDefinitionDraftInput) ([]model.ConnectionProblem, error) {
 	service, err := r.definitionAuthoring()
 	if err != nil {

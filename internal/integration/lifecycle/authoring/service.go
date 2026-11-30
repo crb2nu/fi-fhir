@@ -237,6 +237,15 @@ func (s *Service) RegistryArtifacts(ctx context.Context) ([]RegistryArtifact, er
 	return s.registry.Artifacts(ctx)
 }
 
+// RegistryOmissions lists the registry entries RegistryArtifacts does not
+// offer, each with a bounded reason code.
+func (s *Service) RegistryOmissions(ctx context.Context) ([]RegistryOmission, error) {
+	if _, err := s.authorize(ctx, ReadRole); err != nil {
+		return nil, err
+	}
+	return s.registry.Omissions(ctx)
+}
+
 // RevisionRef names one compiled connection revision.
 type RevisionRef struct {
 	ArtifactID string

@@ -19,6 +19,7 @@ func definitionReadOperations() []controlPlaneOperation {
 		{field: "integrationDefinitions", document: `query Op { integrationDefinitions { definitionId } }`},
 		{field: "integrationDefinition", document: `query Op { integrationDefinition(definitionId: "d", revisionId: "v1") { realValidationAvailable } }`},
 		{field: "integrationRegistryArtifacts", document: `query Op { integrationRegistryArtifacts { integrationId } }`},
+		{field: "integrationRegistryOmissions", document: `query Op { integrationRegistryOmissions { integrationId reason } }`},
 	}
 }
 

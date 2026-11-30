@@ -191,7 +191,7 @@ beforeEach(() => {
   definitions.fetchConnectionChoices.mockImplementation(async (direction: string) =>
     direction === 'SOURCE' ? [source] : [destination]
   );
-  definitions.fetchRegistryArtifacts.mockResolvedValue([artifact]);
+  definitions.fetchRegistryArtifacts.mockResolvedValue({ artifacts: [artifact], omissions: [] });
   definitions.fetchDefaultMaxAge.mockResolvedValue(300);
   operator.fetchDeploymentEvents.mockResolvedValue([]);
 });
@@ -426,6 +426,35 @@ describe('Connections › Definitions', () => {
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Record validation' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('at least 16 characters');
     expect(definitions.validateDefinition).not.toHaveBeenCalled();
+  });
+
+  it('says how many registry entries could not be resolved, with each id and code on demand', async () => {
+    setAccessStatus(status());
+    definitions.fetchRegistryArtifacts.mockResolvedValue({
+      artifacts: [artifact],
+      omissions: [
+        { integrationId: 'csv-west', reason: 'FORMAT_UNSUPPORTED' },
+        { integrationId: 'lab-north', reason: 'PAIR_UNRESOLVED' }
+      ]
+    });
+    render(ConnectionsPage);
+    await openDefinitions();
+    await fireEvent.click(await screen.findByTestId('definitions-new'));
+    const line = await screen.findByTestId('definition-new-omissions');
+    expect(line.tagName).toBe('DETAILS');
+    expect(within(line).getByText('2 registry entries could not be resolved')).toBeInTheDocument();
+    expect(line).toHaveTextContent('csv-west · FORMAT_UNSUPPORTED');
+    expect(line).toHaveTextContent('lab-north · PAIR_UNRESOLVED');
+  });
+
+  it('shows no omission line when every registry entry resolves', async () => {
+    setAccessStatus(status());
+    render(ConnectionsPage);
+    await openDefinitions();
+    await fireEvent.click(await screen.findByTestId('definitions-new'));
+    await screen.findByTestId('definition-new-artifacts');
+    expect(screen.queryByTestId('definition-new-omissions')).not.toBeInTheDocument();
+    expect(screen.queryByText(/could not be resolved/)).not.toBeInTheDocument();
   });
 });
 
