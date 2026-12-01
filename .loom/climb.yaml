@@ -32,6 +32,23 @@ summit:
     target: 2
     direction: down
     unit: hours
+  # Production fi-fhir-api only: the public demo runs with metrics disabled.
+  # Every non-idle dispatch cycle (retried, failed, rejected, error) is in the
+  # denominator, so a retry that later succeeds still costs ratio. A window with
+  # no non-idle cycle is 0/0, which Climbs drops as NaN and draws as
+  # unavailable rather than as 0 or 1. Prometheus keeps 8d, so a 30d or 90d
+  # page shows only the last week or so. Pinned to the registry by
+  # internal/observability/climb_metrics_test.go.
+  - id: delivery
+    label: Delivery attempt success ratio (7d)
+    metric:
+      kind: promql
+      expr: >-
+        sum(increase(fi_fhir_delivery_attempts_total{outcome="delivered"}[7d]))
+        / sum(increase(fi_fhir_delivery_attempts_total{outcome!="idle"}[7d]))
+    target: 0.99
+    direction: up
+    unit: ratio
 composite:
   weights: { gates: 0.6, ci-green: 0.2, lead-time: 0.2 }
 constraints:
