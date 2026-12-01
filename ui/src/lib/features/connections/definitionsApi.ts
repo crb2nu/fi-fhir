@@ -36,6 +36,7 @@ export type DefinitionRow = IntegrationDefinitionFieldsFragment;
 export type DefinitionDetail = IntegrationDefinitionDetailFieldsFragment;
 export type DefinitionProblem = DefinitionProblemFieldsFragment;
 export type RegistryArtifact = IntegrationRegistryArtifactsQuery['integrationRegistryArtifacts'][number];
+export type RegistryOmission = IntegrationRegistryArtifactsQuery['integrationRegistryOmissions'][number];
 export type ConnectionChoice = DefinitionConnectionChoicesQuery['connections'][number];
 export type DraftResult = CreateIntegrationDefinitionDraftMutation['createIntegrationDefinitionDraft'];
 export type {
@@ -58,9 +59,10 @@ export async function fetchDefinition(definitionId: string, revisionId: string):
   return result.integrationDefinition ?? null;
 }
 
-export async function fetchRegistryArtifacts(): Promise<RegistryArtifact[]> {
+/** The registry pairs a definition may bind, and the entries that do not resolve. */
+export async function fetchRegistryArtifacts(): Promise<{ artifacts: RegistryArtifact[]; omissions: RegistryOmission[] }> {
   const result = await graphqlFetch(IntegrationRegistryArtifactsDocument, {}, INLINE_ERRORS);
-  return result.integrationRegistryArtifacts;
+  return { artifacts: result.integrationRegistryArtifacts, omissions: result.integrationRegistryOmissions };
 }
 
 /** Non-archived connections of one direction with their latest compiled revision. */

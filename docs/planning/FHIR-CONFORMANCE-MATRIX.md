@@ -511,8 +511,75 @@ VSAC `ValueSet … not found` warnings for `Encounter.type` and
 `DocumentReference` attachment. That is the ledger doing its job: the fix and
 its consequences are both visible rows.
 
+**Slice 5.1c-γ (2026-11-29): 28 errors to 3.** The ledger after this slice:
+
+| Inputs | Files | Error | Warning | Information | Total |
+|---|---|---|---|---|---|
+| Mapper fixtures | 25 | 2 | 53 | 24 | 79 |
+| Delivered Bundles | 11 | 1 | 29 | 7 | 37 |
+| **All** | **36** | **3** | **82** | **31** | **116** |
+
+No row of any severity was added; 41 were removed. Ten of the 28 errors
+were the mapper's alone and are fixed in the mapper, and the two `us-core-8`
+errors needed its new fallback together with observation times in the inputs:
+
+- **Lab `DiagnosticReport.category`** is `v2-0074#LAB`, the code US Core's
+  `LaboratorySlice` matches on; it was `observation-category#LAB`, which that
+  code system does not define (two errors on each of the fixture and the
+  delivered Bundle).
+- **`effective[x]`** on the lab report (`us-core-8`) is the primary result's
+  observation time or the earliest any observation states, so a source that
+  states none still fails `us-core-8`, visibly.
+- **Bare source-assigned ids** on Location, Organization, Practitioner,
+  PractitionerRole and RelatedPerson are qualified under
+  `urn:fi-fhir:source:<source>`, the rule 5.1c-α set for a bare visit number,
+  and carry no system when the mapper does not know its source. They were
+  stamped `urn:ietf:rfc:3986`, which claims the value is a URI.
+- **`PractitionerRole.code`** with no stated system is coded only when the
+  HL7 practitioner-role code system defines the code, and carried as text
+  otherwise (`physician` is not one of its six codes).
+- **`CarePlan.category`** beyond the required `assess-plan` is text: US Core's
+  careplan-category code system defines that one code and no other.
+- **`Goal.achievementStatus`** uses
+  `http://terminology.hl7.org/CodeSystem/goal-achievement`.
+
+Thirteen errors belonged to the test inputs, as the landing note above said, and
+the inputs changed, each to the shape a shipped parser produces: the ADT
+events' assigning-authority OID (`1.2.3` is not a valid OID to this validator;
+it is now in HL7's example arc, `2.16.840.1.113883.19.5`), which also removed
+the four `Encounter.subject` reference errors that only cascaded from the
+Patient failing its profile; NPIs with a valid Luhn check digit (`us-core-17`);
+a prescriber on the medication order (`us-core-21`); a work phone on the
+practitioner role (`pd-1`); observation times on the lab result; and an
+attachment URL outside the example domains. The rules are
+pinned in Go by `pkg/fhir/official_findings_test.go`.
+
+**Three errors were left by that slice, on purpose, and two have since
+closed.** Two were `us-core-9` (`issued` on the final lab report, in the
+fixture and in the delivered Bundle). `issued` is when the report was
+released, OBR-22 in an ORU^R01, and `LabResultEvent` did not carry it. The
+only time on the event, `EventMeta.Timestamp`, is for a lab result the
+moment the parser ran, so a Bundle built from it differs on every replay of
+the same message; the slice tried exactly that, and
+`TestPreviewBundleIsDeterministic` and the durable round-trip test refused
+it. The follow-up the same day started where it had to, in the parser and
+the event: `LabResultEvent.ReportedAt` (`reported_at`) is OBR-22, else
+MSH-7, parsed with the strict HL7 date/time grammar, required to the
+minute, never the processing time, and the mapper sets `issued` from it and
+from nothing else. A source that states neither still fails `us-core-9`,
+visibly. The ledger after it: **114 findings, 1 error** (mapper fixtures
+1/53/24, delivered Bundles 0/29/7 as error/warning/information). The
+error that remains: `Patient.identifier.system` is
+`http://hospital.example.org/mrn` in `mapper/patient.json` because that is
+`NewUSCoreMapper`'s built-in default for an `MR` identifier with no assigning
+authority, not fixture data. Configuring the fixture's mapper would hide it.
+It is part of the Patient's conditional-update key
+(`Patient?identifier=system|value`), so changing the default re-keys patients
+on a server that already holds them; that is a decision with a migration, and
+it stays a ledger row until it is made.
+
 **What is still not certified.** This is evidence, not a certificate, and the
-ledger is not a pass: it records 28 errors and holds them still. No terminology
+ledger is not a pass: it records one error and holds it still. No terminology
 server — external code-system and value-set membership is unchecked by design.
 Only the outbound surface (§6 stays out of scope), and only the resources the
 mapper fixtures and the 11 projectable event types produce. SMART App Launch

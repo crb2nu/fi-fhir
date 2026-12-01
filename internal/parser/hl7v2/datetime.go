@@ -206,6 +206,52 @@ func asciiDigits(value string) bool {
 	return true
 }
 
+// minimumReportTimePrecision is YYYYMMDDHHMM. A report time becomes a FHIR
+// instant (DiagnosticReport.issued), and a date alone would assert a midnight
+// nobody stated.
+const minimumReportTimePrecision = 12
+
+// extractLabReportTime returns when the source released an ORU^R01's report:
+// OBR-22 (results reported / status changed), else MSH-7 (message time). It is
+// zero when neither is present, valid and precise to the minute.
+//
+// A value with no offset takes MSH-7's explicit offset when the message
+// states one, else the profile's default zone, the rule
+// extractADTA01SourceTimes applies. An invalid OBR-22 is a warning, because a
+// present field was dropped; MSH-7 is not warned about here, since this path
+// never validated it before and an unusable one only means "not stated".
+func (p *Parser) extractLabReportTime(msg *Message) time.Time {
+	location := p.config.DefaultTimezone
+	if location == nil {
+		location = time.UTC
+	}
+	separator := msg.Delimiters.Component
+
+	var messageTime time.Time
+	if raw := p.getField(p.getSegment(msg, "MSH"), 7); raw != "" {
+		if parsed, err := parseHL7DTM(raw, separator, location); err == nil {
+			if parsed.ExplicitZone {
+				_, offsetSeconds := parsed.Time.Zone()
+				location = time.FixedZone("", offsetSeconds)
+			}
+			if parsed.Precision >= minimumReportTimePrecision {
+				messageTime = parsed.Time
+			}
+		}
+	}
+
+	if raw := p.getField(p.getSegment(msg, "OBR"), 22); raw != "" {
+		parsed, err := parseHL7DTM(raw, separator, location)
+		switch {
+		case err != nil:
+			p.addWarning("semantic", "INVALID_DTM", "HL7 date/time value is invalid", "OBR.22")
+		case parsed.Precision >= minimumReportTimePrecision:
+			return parsed.Time
+		}
+	}
+	return messageTime
+}
+
 type a01SourceTimes struct {
 	OccurredAt        time.Time
 	AdmitDateTime     time.Time

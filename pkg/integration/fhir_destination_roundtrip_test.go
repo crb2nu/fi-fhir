@@ -505,3 +505,43 @@ func roundTripReadFile(t *testing.T, path string) []byte {
 	}
 	return raw
 }
+
+// The lab report time survives the durable payload: it is stored as
+// `reported_at`, decoded back into LabResultEvent.ReportedAt, and omitted
+// entirely when the source stated none, so a payload written before the field
+// existed and one written without a report time have the same shape.
+func TestFHIRDestination_LabReportTimeRoundTripsThroughTheDurablePayload(t *testing.T) {
+	t.Parallel()
+
+	fixture := roundTripORUR01(t)
+	payload := fixture.processed.PayloadJSON()
+	// testdata/oru_r01_sample.hl7 has no OBR-22, so the report time is MSH-7.
+	const want = `"reported_at":"2024-01-15T14:30:00Z"`
+	if !bytes.Contains(payload, []byte(want)) {
+		t.Fatalf("stored payload does not carry %s\npayload: %s", want, payload)
+	}
+	decoded, err := integration.DecodeCanonicalEventPayload(events.EventLabResult, payload)
+	if err != nil {
+		t.Fatalf("DecodeCanonicalEventPayload: %v", err)
+	}
+	lab, ok := decoded.(*events.LabResultEvent)
+	if !ok {
+		t.Fatalf("decoded %T, want *events.LabResultEvent", decoded)
+	}
+	if reported := time.Date(2024, 1, 15, 14, 30, 0, 0, time.UTC); !lab.ReportedAt.Equal(reported) {
+		t.Fatalf("decoded ReportedAt = %v, want %v", lab.ReportedAt, reported)
+	}
+
+	original, _ := fixture.original.(*events.LabResultEvent)
+	without := *original
+	without.EventMeta = lab.EventMeta
+	without.RawPayload = nil
+	without.ReportedAt = time.Time{}
+	bare := roundTripProcessedEvent(t, &without).PayloadJSON()
+	if bytes.Contains(bare, []byte("reported_at")) {
+		t.Fatalf("a lab result with no report time still stores reported_at\npayload: %s", bare)
+	}
+	if _, err := integration.DecodeCanonicalEventPayload(events.EventLabResult, bare); err != nil {
+		t.Fatalf("a payload without reported_at no longer decodes: %v", err)
+	}
+}

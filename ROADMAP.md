@@ -1,6 +1,6 @@
 # fi-fhir Roadmap
 
-> Last Updated: 2026-11-01
+> Last Updated: 2026-11-29
 > Tier: 1 (see workspace AGENTS.md "Portfolio Tiers")
 > Tracking issue: https://gitlab.flexinfer.ai/libs/fi-fhir/-/issues/19
 > Completion spec: `.loom/20-product-spec-integration-engine-ide-completion.md`
@@ -123,6 +123,25 @@ On 2026-11-05 the repository declared its climb in `.loom/climb.yaml`
 (problem, summit metrics, constraints and route for the Climbs page, loom-core
 `.loom/208` §5), and each Mills push bullet keeps naming its `bl-` row id,
 the written-intent key `libs/STANDARDS.md` now requires.
+
+The November Mills push finished on 2026-11-05: all fifteen rows merged, the
+last five that day ([MR !304](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/304), [MR !305](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/305), [MR !306](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/306), [MR !307](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/307), [MR !308](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/308)).
+v0.2.0, v0.2.1 and v0.2.2 were tagged on 2026-11-07 and 11-08 with release
+jobs that publish to Harbor ([MR !315](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/315), [MR !316](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/316)), Go moved to 1.26.11
+([MR !317](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/317)), and four more rows landed on 2026-11-26: the UI on SvelteKit 3
+so `security:npm-audit-ui` passes at high ([MR !319](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/319)), the dependent's
+`Coverage.relationship` ([MR !320](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/320)), and a seeded terminology mapping store
+for the `test:ui-e2e` V7 capture ([MR !321](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/321), [MR !322](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/322)).
+
+On 2026-11-29 Slice 5.1c-γ took the HL7 official validator's ledger from 28
+errors to 3 (157 findings to 116) with no new row of any severity, and four
+rows went to the Mills lane (Now, first subsection). The same day's read of
+the Now list against the code found five bullets still open for rows that
+had merged, and two whose work had landed in September; they are ticked
+below with the evidence. Slice 5.1c-γ merged that day as [MR !323](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/323)
+(`61412f95b`, train pipeline 41612 after one runner-failure eviction), and
+production and the demo run `v0.2.41628`, the first main build that
+carries it.
 
 ## Delivered — Sprint 6 and clinical delivery (2026-09-20)
 
@@ -563,7 +582,62 @@ the five Mills rows are `gl-19-22`, `gl-19-23`, `gl-19-24`,
 
 ## Now
 
+### Sprint 2026-11-29
+
+Two tracks. Slice 5.1c-γ ran as one session, because every fix goes through
+`pkg/fhir/mapper.go` and the exact-equality ledger and the lane does not
+rebase rows that overlap. Four rows with disjoint files went to the Mills
+lane; each names its row id here, and its bullet below is updated when it
+merges. All four had merged by the end of the day, as had the session's
+two slices.
+
+- [x] **Deprecate the legacy `events`, `patientTimeline` and `eventStatistics`
+  query fields (`internal/api/graphql/schema.graphql`)** — closed 2026-11-29
+  by [MR !326](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/326) (`2bc9680e3`, row
+  `bl-fifhir-deprecate-legacy-event-query-fields-202611`, train pipeline
+  41629, no hand on the row); step one of the
+  Then item "Retire the legacy event GraphQL fields". `eventStream` is out
+  of scope while `RuntimeOutputPanel.svelte` still subscribes to it.
+- [x] **MinIO provider integration test for `pkg/storage`
+  (`cmd/fi-fhir/storage_provider_integration_test.go`)** — closed 2026-11-29
+  by [MR !325](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/325) (`1f77446cd`, row
+  `bl-fifhir-storage-provider-minio-integration-test-202611`, train pipeline
+  41623; reviewed under the spec-touching hold, with the test run twice
+  against the CI-pinned MinIO image before release; issue #18,
+  speclet `.loom/26`): the seven provider operations against the service
+  container `test:integration` already starts, twice in a row.
+- [x] **Report static-registry entries that do not resolve
+  (`internal/integration/lifecycle/authoring/registry.go`)** — closed
+  2026-11-29 by [MR !329](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/329) (`db7bf3c30`, row
+  `bl-fifhir-registry-artifacts-report-omitted-entries-202611`; its branch
+  was cut from main's tip, so the queue merged it on the merge request's
+  own green pipeline 41649 without a train). Released for start and for
+  merge by Cody under the protected-path hold: it adds one `operatorRead`
+  entry to `operation_authorization_roles.go`, and the row's scope was
+  amended once to admit `operation_authorization_roles_test.go`, whose
+  counts the new field moves. `(*Registry).Omissions` gives each omitted
+  integration id a bounded reason code chosen by error identity, GraphQL
+  gains `integrationRegistryOmissions`, and the new-definition form lists
+  the entries it cannot offer. `integrationRegistryArtifacts` is unchanged.
+  From "Definition authoring follow-ups" below.
+- [x] **Correlation key `secretKeyRef` in `deploy/helm/fi-fhir` and
+  `deploy/kubernetes/base`** — closed 2026-11-29 by
+  [MR !324](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/324) (`7b9bba658`, row
+  `bl-fifhir-correlation-key-deploy-secretref-202611`, train pipeline
+  41668; protected `deploy/**`, released by Cody after review). The first
+  train, 41665, was evicted when `lint:fmt` and `lint:runtime-config` died
+  at `apk add` on a runner DNS error; the readmit needed a green branch
+  pipeline at the head (41667), which the lane had not left. The chart
+  renders the reference only when a Secret name is set and the base marks
+  its reference optional, so a deployment without the Secret starts as
+  before, and `scripts/check-runtime-config.sh` now refuses a literal key
+  anywhere under `deploy/`. The gitops SOPS secret stays with Cody; until
+  it exists production still sets no key (Now item below).
+
 ### Mills push (2026-11-03)
+
+All fifteen rows had merged by 2026-11-05; the five bullets that still read
+"in the lane" on 2026-11-29 are ticked below with their merge requests.
 
 Fifteen rows from this list are in the Mills lane as `bl-fifhir-*` backlog
 items with declared files; `.loom/43-mills-push-2026-11-execution-specs.md`
@@ -613,7 +687,12 @@ have landed).
   repository without the never-rule is also safe.
 - [ ] **Wire `FI_FHIR_TELEMETRY_CORRELATION_KEY` into production (gitops SOPS
   secret + `secretKeyRef`, `deploy/helm/fi-fhir`, `deploy/kubernetes`)** —
-  the code half (`_FILE` variant and the key-format check in
+  the repository's deploy half merged 2026-11-29 as
+  [MR !324](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/324) (`7b9bba658`, row
+  `bl-fifhir-correlation-key-deploy-secretref-202611`), an optional
+  `secretKeyRef` in the Helm chart and the Kubernetes base, so what is left
+  is the gitops half: the SOPS secret and the `secretKeyRef` in
+  `k3s/fi-fhir/fi-fhir-api.yaml`; the code half (`_FILE` variant and the key-format check in
   `cmd/fi-fhir/serve_tracing.go`) merged 2026-11-04 as [MR !295](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/295) (`d1e23bebf`, row
   `bl-fifhir-correlation-key-file-variant-and-format-202611`, train pipeline 37572):
   `FI_FHIR_TELEMETRY_CORRELATION_KEY_FILE` through the shared secret helper and a
@@ -641,9 +720,10 @@ have landed).
   measured anything. Make the control assert the specific failure (the
   sentinel in captured output), as `structuredloggingleak` does. Owns
   `Makefile` and `ci/test-structured-logging.yml`.
-- [ ] **Run `scripts/check-runtime-config.sh` in CI as `ci/lint-runtime-config.yml`
-  with its `ci/job-inventory.txt` row** — in the lane as
-  `bl-fifhir-check-runtime-config-ci-job-202611`. [MR !283](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/283) put the
+- [x] **Run `scripts/check-runtime-config.sh` in CI as `ci/lint-runtime-config.yml`
+  with its `ci/job-inventory.txt` row** — closed 2026-11-05 by [MR !304](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/304)
+  (`a530d491e`, row `bl-fifhir-check-runtime-config-ci-job-202611`):
+  `lint:runtime-config` is a blocking job. As written: [MR !283](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/283) put the
   "tracing defaults stay opt-in" scan (`check_tracing_defaults`) into that
   script, and nothing in `.gitlab-ci.yml` or `ci/*.yml` calls it; only
   `make check-runtime-config` does. A manifest edit that flips
@@ -710,10 +790,12 @@ have landed).
   calls; `fi-fhir-api` now carries `FI_FHIR_LLM_ENABLED=true` and an
   `LLM_API_KEY` from a secret, so the remaining check is `copilot-llm-state`
   = ready in the Copilot panel.
-- [ ] **Terminology-store availability as a capability
-  (`internal/api/graphql/capabilities.go`, `TerminologyPage.svelte`)** — in
-  the lane as `bl-fifhir-terminology-store-capability-202611` (first half
-  only). terminology without
+- [x] **Terminology-store availability as a capability
+  (`internal/api/graphql/capabilities.go`, `TerminologyPage.svelte`)** — both
+  halves closed: the capability and the page on 2026-11-05 by [MR !305](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/305)
+  (`9a10608e4`, row `bl-fifhir-terminology-store-capability-202611`), and the
+  seeded mapping store for the `test:ui-e2e` capture on 2026-11-26 by
+  [MR !321](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/321) and [MR !322](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/322). As written: terminology without
   a mapping store shows only "GraphQL request failed" and an error toast,
   because the API's reason ("terminology mapping store not configured") does
   not reach the UI. Add it to the status contract and say so on the page; then
@@ -758,9 +840,10 @@ have landed).
   mismatch closed in
   [MR !238](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/238):
   UI and API builds now carry the Harbor tag Flux deploys.)
-- [ ] **Connection rows select `observedReplicas` and `totalReplicas`
-  (`ui/src/lib/features/connections/ConnectionDetails.svelte`)** — in the
-  lane as `bl-fifhir-connection-rows-replica-counts-202611`. the connection
+- [x] **Connection rows select `observedReplicas` and `totalReplicas`
+  (`ui/src/lib/features/connections/ConnectionDetails.svelte`)** — closed
+  2026-11-05 by [MR !308](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/308) (`8b69c1262`, row
+  `bl-fifhir-connection-rows-replica-counts-202611`). As written: the connection
   catalog's rows do not select `ConnectionRuntimeState.observedReplicas` /
   `totalReplicas` (shipped in MR !261); only Operator's fleet views count
   replicas, client-side from `engineRuntime.observations` (`fleet.ts`).
@@ -773,13 +856,21 @@ have landed).
   (`767eb04cf`): the source, destination and definition editors report
   `ondirtychange` and the page publishes it through
   `setDraftState('/connections', …)`, so closing the tab asks once.
-- [ ] **Definition authoring follow-ups** — `integrationRegistryArtifacts`
-  silently omits registry entries that do not resolve (needs a schema field
-  for the count and reasons); `lifecycle.ListDefinitions` refuses a limit
-  above 500 and has no paging; the planner refusal
-  (`authoring.WorkflowDestinationError`) still says "--destination artifacts"
-  when it reaches the IDE; `serve` builds the batch validator's credentials
-  before it knows whether definition authoring is composed.
+- [ ] **Definition authoring follow-ups: `ListDefinitions` paging
+  (`internal/integration/lifecycle/definitions.go`) and lazy batch-validator
+  credentials (`cmd/fi-fhir/definition_authoring_runtime.go`)** — two of the
+  four are left. `lifecycle.ListDefinitions` refuses a limit above 500 and
+  has no paging, and `authoring.Service.List` asks for exactly 500, so a
+  tenant's 501st snapshot is silently absent (no tenant is near that);
+  `serve` loads the batch source's credentials for the REAL check before it
+  knows whether definition authoring is composed. Closed or moved on
+  2026-11-29: the registry entries `integrationRegistryArtifacts` omits are
+  reported since [MR !329](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/329)
+  (Sprint above); and the planner refusal no longer says "--destination
+  artifacts" in the IDE, because `authoring/service.go` writes its own
+  "not among the chosen destinations" problem since the !268 review fixes
+  (`1f879283f`) and the old wording reaches only `lifecycle seed`, where
+  `--destination` is the flag.
 - [ ] **E1-1 cannot assert STATIC → validated** — the operator-bundle stack
   mounts no compiled catalog revision (its HTTP ingress side processes bind
   the golden registry's `adt-east`, whose digest is no catalog revision, and
@@ -796,9 +887,10 @@ have landed).
   `markWorkflowBuilderOpened` now has only test callers; retire or rename it.
   `EventLineagePanel` has no component test, and E5-1 does not assert the
   "Unsaved changes" state after an edit.
-- [ ] **Shell accessibility nits (E-4 review 7–11;
-  `ui/src/lib/ui/primitives/Dialog.svelte`, `Tabs.svelte`)** — in the lane as
-  `bl-fifhir-shell-a11y-nits-e4-review-202611`. the `Dialog` focus
+- [x] **Shell accessibility nits (E-4 review 7–11;
+  `ui/src/lib/ui/primitives/Dialog.svelte`, `Tabs.svelte`)** — closed
+  2026-11-05 by [MR !306](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/306) (`097a5fe29`, row
+  `bl-fifhir-shell-a11y-nits-e4-review-202611`). As written: the `Dialog` focus
   fallback when nothing inside is focusable; Escape handled before focus
   enters the dialog; tab close buttons sit inside the `tablist`; the Copilot
   control dims without saying why. (The fifth nit, Cmd/Ctrl+K ignored while
@@ -807,9 +899,10 @@ have landed).
   (`3fab67340`): journey evidence and the session lists use bounded metadata
   queries; `journeyState.ts` no longer calls `fetchRecentSessions` with
   `MAX_SAFE_INTEGER`.
-- [ ] **Operator deep-link polish (E-0 review N1, N6;
-  `ui/src/lib/features/operator/OperatorPage.svelte`)** — in the lane as
-  `bl-fifhir-operator-deep-link-polish-202611`. a deep link is read
+- [x] **Operator deep-link polish (E-0 review N1, N6;
+  `ui/src/lib/features/operator/OperatorPage.svelte`)** — closed 2026-11-05
+  by [MR !307](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/307) (`03dcca615`, row
+  `bl-fifhir-operator-deep-link-polish-202611`). As written: a deep link is read
   once on mount, before the capability pre-flight has necessarily settled;
   the attempt inspector links the resubmit parent but not its children.
 - [x] **`TestExecAction_RunsAllowedCommand` loses its wall-clock floor
@@ -827,14 +920,56 @@ have landed).
   `test:performance-profile` job schedules on runner 8 only when
   `cblevins-5930k` has 11 GiB of schedulable headroom; the in-place resize
   recipe that opened the 2026-09-25 window is in that day's decision entry.
-- [ ] **Slice 5.1c-γ official-validator findings** — the ledger records 157
-  findings (28 errors) over 36 inputs after Slice 5.1c-α: FHIRPath
-  invariants, identifier and URL datatypes, local code-system membership,
-  in-Bundle reference matching, and two DiagnosticReport slices. Cardinality
-  errors are zero. Closing these is the next mapper slice; VSAC-bound value
-  sets stay "not found" warnings under `-tx n/a` by decision.
-- [ ] **Coverage.relationship for dependents** — stays `unknown` until
-  `EligibilityResponseEvent` carries the X12 INS02 relationship code.
+- [x] **Slice 5.1c-γ official-validator findings** — closed 2026-11-29: the
+  ledger went from 157 findings (28 errors) to 116 (3 errors) over the same 36
+  inputs, with no new row. Ten errors were the mapper's alone (lab
+  `DiagnosticReport.category` `v2-0074#LAB`,
+  bare ids qualified under `urn:fi-fhir:source:<source>` instead of
+  `urn:ietf:rfc:3986`, `PractitionerRole.code` and `CarePlan.category` as
+  text when the bound code system does not define the code, the
+  `goal-achievement` system URL); two (`us-core-8`) needed the mapper's
+  `effective[x]` fallback and observation times in the inputs; thirteen were
+  test inputs alone (a toy OID whose
+  Patient failure cascaded into four `Encounter.subject` errors, NPIs
+  failing Luhn, an example-domain URL, a missing prescriber, contact and
+  observation times). Rules pinned in `pkg/fhir/official_findings_test.go`;
+  account in `docs/planning/FHIR-CONFORMANCE-MATRIX.md` §5.2. VSAC-bound
+  value sets stay "not found" warnings under `-tx n/a` by decision. The
+  three errors it left are the next two bullets.
+- [x] **Carry the lab report time on `LabResultEvent` (OBR-22, else MSH-7) and
+  map it to `DiagnosticReport.issued` (`internal/parser/hl7v2/parser.go`,
+  `pkg/events/events.go`, `pkg/fhir/mapper.go`)** — closed 2026-11-29
+  (`changelog.d/lab-report-time-issued-us-core-9.added.md`): `ReportedAt`
+  (`reported_at`) is on the event, the ORU^R01 parser reads OBR-22 then
+  MSH-7 with the strict date/time grammar, and the ledger is at 114
+  findings with 1 error. The durable payload round-trips the field
+  (`TestFHIRDestination_LabReportTimeRoundTripsThroughTheDurablePayload`);
+  an older binary cannot decode a lab payload a newer one wrote, which
+  matters only for a rollback with lab results still queued. As written:
+  the two `us-core-9`
+  errors left in the official-validator ledger. The event has no report
+  time, and `EventMeta.Timestamp` is the processing time for a lab result
+  (`events.NewEventMeta`), so mapping it made Bundles differ on every
+  replay and `TestPreviewBundleIsDeterministic` refused it. Add the field,
+  read OBR-22 in the ORU^R01 parser, map it, then regenerate the ledger
+  (`FHIR_OFFICIAL_DOCKER_CONTEXT=7900xtx make fhir-official
+  FHIR_OFFICIAL_UPDATE=1`; it needs a JRE, so it is a session's row, not a
+  lane row). Check the durable payload redaction list admits the new field.
+- [ ] **Decide the default MRN identifier system (`pkg/fhir/mapper.go`
+  `NewUSCoreMapper`, `IdentifierSystemMap["MR"]`)** — the one error left in
+  the official-validator ledger. An `MR` identifier with no assigning
+  authority is emitted under `http://hospital.example.org/mrn`, an example
+  URL, in any deployment whose profile configures no authority. It is part
+  of the Patient's conditional-update key, so changing it (to the source
+  namespace `urn:fi-fhir:source:<source>`, or to no system) re-keys patients
+  a FHIR server already holds: it needs a decision and a migration note,
+  not a quiet default change.
+- [x] **Coverage.relationship for dependents** — closed 2026-11-26 (row
+  `bl-fifhir-coverage-relationship-dependent-ins02-202611`).
+  `EligibilityResponseEvent.DependentRelationshipCode` carries the 2100D
+  INS02, and `mapCoverageRelationship` maps `01`/`19`/`G8` to
+  `spouse`/`child`/`other`; any other or missing code stays data-absent
+  `unknown`.
 - [x] **Trace a successful publish through a webhook sink in the
   structured-logging proof** — closed 2026-11-04 by [MR !296](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/296) (`4f9c71e51`, row `bl-fifhir-trace-successful-publish-webhook-sink-202611`, train pipeline 37577; reviewed under the spec-touching hold). the structured-logging delivery join
   runs against an unreachable broker, so only the claim-and-retry path is
@@ -842,11 +977,18 @@ have landed).
   a successful `integration.delivery.dispatch`. Needs a reachable sink in
   `ci/test-structured-logging.yml` (the webhook destination is the cheapest)
   and one more required span name in the collector.
-- [ ] **Session preview round-trip cost** — a preview run commits about 25
-  store round trips (one `UpdateRun` per stage start and end, one
-  `AppendStreamEvent` per publish; !253's verification notes), which is why
-  the e2e budgets track host load. Batch the per-stage `UpdateRun` writes in
-  `internal/integration/session`; the e2e budgets can then tighten.
+- [x] **Session preview round-trip cost** — already closed on 2026-09-27 by
+  `a74dc2659` (found on 2026-11-29): `Runner.commit` writes the run in one
+  `UpdateRun` and publishes its envelopes as one batch, and
+  `runner_roundtrips_test.go` counts the store calls as the regression
+  guard. As written, from !253's verification notes: a preview run committed
+  about 25 store round trips, which is why the e2e budgets tracked host
+  load.
+- [ ] **Tighten the `ui/e2e` preview budgets (`ui/e2e/support.ts`
+  `previewOnSessionStream`, `expectPreviewComplete`)** — the 10 s stream-open
+  and 60 s run budgets were sized for the 25-round-trip run that no longer
+  exists; measure a week of `test:ui-e2e` traces first, then lower them and
+  reconsider the gitops one-retry rule for this job.
 
 ## Delivered — Phases 0–2
 
@@ -962,7 +1104,11 @@ have landed).
   because that is what admission resolves today. Moving resolution onto the
   lifecycle catalog, which removes the two-truths hazard, stays with the
   configuration-plane spec below.
-- [ ] **Retire the legacy event GraphQL fields** — `events`,
+- [ ] **Retire the legacy event GraphQL fields** — step one, `@deprecated`
+  on the three caller-less query fields, merged 2026-11-29 as [MR !326](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/326).
+  Left: `eventStream` (still subscribed by `RuntimeOutputPanel.svelte`) and
+  the removal itself.
+  `events`,
   `patientTimeline` and `eventStatistics` have no IDE caller since
   [MR !269](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/269); `eventStream` is referenced only by HL7 intake's **Live events**
   panel, which renders the honest unavailable state on `serve` and never
@@ -1145,6 +1291,7 @@ list is the working backlog; these are the standing placeholders.
 | #15 | Organize test data and edge-case fixtures | Open; edilint's generator (`gen 837p`, `gen 835`, `--defect`) is the first concrete slice, in the lane as `bl-fifhir-edi-fixtures-from-edilint-gen-202611` (2026-11-03), merged 2026-11-04 as [MR !299](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/299) (`252777436`: generated 837P/835 corpus, four envelope defects, table-driven parser tests); the issue stays open for the remaining formats. |
 | #16 | UI accessibility, keyboard shortcuts, bulk operations | Partly delivered (Cmd/Ctrl+K from inputs and editors, focus on tab close); the remaining E-4 review nits are in Now. |
 | #17 | Terminology approval workflow for autoroute suggestions | Open; speclet `.loom/27`. |
-| #18 | Expand storage provider integration tests | Open; speclet `.loom/26`. |
+| #18 | Expand storage provider integration tests | Open; speclet `.loom/26`. The provider-contract test merged 2026-11-29 as [MR !325](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/325); the ETL sink and source paths stay open. |
+| #25 | UI npm audit highs fail every Mills train; move the UI to SvelteKit 3 | Delivered by [MR !319](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/319) on 2026-11-26; closed 2026-11-29 with that note. |
 | #8 | Execute next-wave enhancements backlog | Placeholder superseded by this file. Candidate to close. |
 | #4 | Dependency Dashboard (Renovate) | Renovate's npm updates never refresh the lockfile, so they are unmergeable by construction; the Go updates are fine. |

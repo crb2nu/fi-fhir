@@ -157,6 +157,15 @@ spec:
             # Set an OTLP/HTTP endpoint before enabling tracing.
             - name: FI_FHIR_TRACING_ENABLED
               value: "false"
+            # Keys the correlation_id digest. Optional: without the
+            # fi-fhir-telemetry Secret, serve keeps the unkeyed sha256: digest
+            # and warns at startup. Never put the key in this file.
+            - name: FI_FHIR_TELEMETRY_CORRELATION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: fi-fhir-telemetry
+                  key: correlation-key
+                  optional: true
 
           volumeMounts:
             - name: config

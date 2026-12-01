@@ -325,6 +325,44 @@ check_required "Helm tracing has endpoint and sampler wiring" bash -c '
   grep -q "tracingEndpoint is required" "$root/deploy/helm/fi-fhir/templates/deployment.yaml"
 '
 
+check_correlation_key_secret_ref() {
+  local file
+  for file in "$ROOT/deploy/helm/fi-fhir/templates/deployment.yaml" "$ROOT/deploy/kubernetes/base/deployment.yaml"; do
+    if ! grep -A3 "name: FI_FHIR_TELEMETRY_CORRELATION_KEY\$" "$file" | grep -q "secretKeyRef:"; then
+      echo "${file#"$ROOT"/} does not read FI_FHIR_TELEMETRY_CORRELATION_KEY from a secretKeyRef"
+      return 1
+    fi
+  done
+  python3 - "$ROOT" <<'PYSCAN'
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(sys.argv[1])
+env_name = re.compile(r"""\bname\s*:\s*["']?FI_FHIR_TELEMETRY_CORRELATION_KEY\b["']?\s*$""")
+direct = re.compile(r"""FI_FHIR_TELEMETRY_CORRELATION_KEY\b["']?\s*[=:]\s*\S""")
+env_value = re.compile(r"\bvalue\s*:")
+inline = re.compile(r"FI_FHIR_TELEMETRY_CORRELATION_KEY\b.*\bvalue\s*:")
+failures = []
+for path in sorted(p for p in (root / "deploy").rglob("*") if p.is_file()):
+    pending = False
+    for number, raw in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        named = bool(env_name.search(line))
+        literal = (not named and direct.search(line)) or inline.search(line)
+        if literal or (pending and env_value.search(line)):
+            failures.append(f"{path.relative_to(root)}:{number}: {raw.strip()}")
+        pending = named
+if failures:
+    print("FI_FHIR_TELEMETRY_CORRELATION_KEY has a literal value:\n" + "\n".join(failures))
+    sys.exit(1)
+PYSCAN
+}
+
+check_required "telemetry correlation key comes only from a secretKeyRef" check_correlation_key_secret_ref
+
 check_required "batch worker identity is not a shared literal" bash -c '
   file="'"$ENV_EXAMPLE"'"
   value=$(grep -E "^[[:space:]]*FI_FHIR_BATCH_WORKER_ID=" "$file" | head -1 | cut -d= -f2- | tr -d "\"'"'"' ")

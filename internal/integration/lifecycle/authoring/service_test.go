@@ -496,3 +496,105 @@ func TestServiceValidateReal_IsSingleFlightUntilTheProbeExits(t *testing.T) {
 		t.Fatalf("static = %v", err)
 	}
 }
+
+// registryWithCSVEntry is the golden registry plus a "csv-west" entry whose
+// definition is sound but whose format no durable adapter admits.
+func registryWithCSVEntry(t *testing.T) *Registry {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "testdata", "golden", "integration", "adt-http", "preview-registry.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Integrations []struct {
+			IntegrationID string          `json:"integration_id"`
+			Definition    json.RawMessage `json:"definition"`
+			Profile       json.RawMessage `json:"profile"`
+			Workflow      string          `json:"workflow"`
+		} `json:"integrations"`
+	}
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatal(err)
+	}
+	golden := document.Integrations[0]
+	definition, err := integration.DecodeIntegrationDefinitionRevision(strings.NewReader(string(golden.Definition)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := definition.Source
+	source.SourceID = "csv-west"
+	csv, err := integration.NewIntegrationDefinitionRevision(integration.IntegrationDefinitionRevisionInput{
+		DefinitionID: "integration-csv", RevisionID: definition.RevisionID, TenantID: definition.TenantID,
+		Source: source, Format: events.FormatCSV, Profile: definition.Profile, Workflow: definition.Workflow,
+		Destinations: definition.Destinations, Policy: definition.Policy, Created: definition.Created,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	csvJSON, err := json.Marshal(csv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	static, err := registry.NewStaticRegistry(testTenant, []registry.Entry{
+		{IntegrationID: golden.IntegrationID, DefinitionJSON: golden.Definition, ProfileJSON: golden.Profile, WorkflowYAML: []byte(golden.Workflow)},
+		{IntegrationID: "csv-west", DefinitionJSON: csvJSON, ProfileJSON: golden.Profile, WorkflowYAML: []byte(golden.Workflow)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	proven, err := NewRegistry(testTenant, static)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return proven
+}
+
+func TestServiceRegistryOmissions_ReportsTheEntryArtifactsOmits(t *testing.T) {
+	service, err := NewService(Config{
+		Catalog: newFakeCatalog(), Revisions: &fakeRevisions{}, Registry: registryWithCSVEntry(t), TenantID: testTenant,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := tenantCaller(testTenant, ReadRole)
+
+	artifacts, err := service.RegistryArtifacts(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(artifacts) != 1 || artifacts[0].IntegrationID != "adt-east" ||
+		artifacts[0].Profile != goldenProfile || artifacts[0].Workflow != goldenWorkflow {
+		t.Fatalf("artifacts = %+v, want only the golden adt-east pair", artifacts)
+	}
+
+	omissions, err := service.RegistryOmissions(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []RegistryOmission{{IntegrationID: "csv-west", Reason: OmissionFormatUnsupported}}
+	if len(omissions) != 1 || omissions[0] != want[0] {
+		t.Fatalf("omissions = %+v, want %+v", omissions, want)
+	}
+	closed := false
+	for _, reason := range OmissionReasons {
+		closed = closed || reason == omissions[0].Reason
+	}
+	if !closed {
+		t.Fatalf("reason %q is outside the closed set", omissions[0].Reason)
+	}
+
+	if _, err := service.RegistryOmissions(tenantCaller(testTenant, WriteRole)); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("omissions without the read role = %v", err)
+	}
+	if _, err := service.RegistryOmissions(tenantCaller("tenant-b", ReadRole)); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("omissions as tenant-b = %v", err)
+	}
+}
+
+func TestServiceRegistryOmissions_EmptyWhenEveryEntryResolves(t *testing.T) {
+	fixture := newServiceFixture(t, Config{})
+	omissions, err := fixture.service.RegistryOmissions(tenantCaller(testTenant, ReadRole))
+	if err != nil || omissions == nil || len(omissions) != 0 {
+		t.Fatalf("omissions = %#v, %v; want an empty, non-nil list", omissions, err)
+	}
+}
