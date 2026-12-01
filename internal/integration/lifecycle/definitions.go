@@ -15,16 +15,25 @@ type DefinitionRow struct {
 	Revision integration.IntegrationDefinitionRevision
 }
 
-// ListDefinitions returns, in one query, every snapshot of one tenant with
-// its stored definition revision, ordered by definition and revision and
-// bounded by limit. Retired revisions are included only when includeRetired
-// is true. A stored revision that no longer decodes or verifies is
-// ErrImmutableRecord, never silently skipped.
-func (c *PostgresCatalog) ListDefinitions(ctx context.Context, tenantID string, includeRetired bool, limit int) ([]DefinitionRow, error) {
+// ListDefinitions returns one page of a tenant's snapshots with their stored
+// definition revisions, ordered by definition and revision and bounded by
+// limit. The page starts after the keyset cursor (afterDefinitionID,
+// afterRevisionID), the last row the caller already read; both empty is the
+// first page, and a half-empty cursor is ErrInvalidCommand. The snapshot
+// primary key (tenant_id, definition_id, revision_id) serves the keyset.
+// Retired revisions are included only when includeRetired is true. A stored
+// revision that no longer decodes or verifies is ErrImmutableRecord, never
+// silently skipped.
+func (c *PostgresCatalog) ListDefinitions(
+	ctx context.Context, tenantID string, includeRetired bool, afterDefinitionID, afterRevisionID string, limit int,
+) ([]DefinitionRow, error) {
 	if c == nil || c.db == nil || ctx == nil {
 		return nil, ErrUnavailable
 	}
 	if !validIdentity(tenantID) || limit <= 0 || limit > 500 {
+		return nil, ErrInvalidCommand
+	}
+	if (afterDefinitionID != "" || afterRevisionID != "") && (!validIdentity(afterDefinitionID) || !validIdentity(afterRevisionID)) {
 		return nil, ErrInvalidCommand
 	}
 	rows, err := c.db.QueryContext(ctx, `
@@ -37,9 +46,10 @@ func (c *PostgresCatalog) ListDefinitions(ctx context.Context, tenantID string, 
 		  ON r.tenant_id = s.tenant_id AND r.definition_id = s.definition_id
 		 AND r.revision_id = s.revision_id AND r.digest = s.revision_digest
 		WHERE s.tenant_id = $1 AND ($2 OR s.state <> 'retired')
+		  AND ($3 = '' OR (s.definition_id, s.revision_id) > ($3, $4))
 		ORDER BY s.definition_id, s.revision_id
-		LIMIT $3
-	`, tenantID, includeRetired, limit)
+		LIMIT $5
+	`, tenantID, includeRetired, afterDefinitionID, afterRevisionID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list lifecycle definitions: %w", err)
 	}

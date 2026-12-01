@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"gitlab.flexinfer.ai/libs/fi-fhir/internal/api/requestsecurity"
 	"gitlab.flexinfer.ai/libs/fi-fhir/internal/integration/connection"
@@ -176,7 +177,7 @@ func TestDefinitionAuthoringPostgres_EditorAuthorsValidatesApprovesAndPublishes(
 			t.Fatalf("%s: result %+v, %v; want problem %s", test.name, result, err, test.code)
 		}
 	}
-	if rows, err := catalog.ListDefinitions(ctx, testTenant, true, 10); err != nil || len(rows) != 0 {
+	if rows, err := catalog.ListDefinitions(ctx, testTenant, true, "", "", 10); err != nil || len(rows) != 0 {
 		t.Fatalf("a refused draft wrote %d rows (%v)", len(rows), err)
 	}
 
@@ -269,6 +270,157 @@ func TestDefinitionAuthoringPostgres_EditorAuthorsValidatesApprovesAndPublishes(
 	if err != nil || len(used.References) != 1 || used.References[0].State != string(integration.DeploymentStatePublished) {
 		t.Fatalf("source references = %+v, %v", used.References, err)
 	}
+}
+
+// ListDefinitions pages by keyset against PostgreSQL: six snapshots, two of
+// them retired and two definitions holding two revisions each, read two at a
+// time come back in (definition, revision) order with no duplicate and no
+// gap, with and without retired revisions; Service.List returns the same
+// rows; and the per-call limit, the tenant and a half-empty cursor are still
+// refused.
+func TestDefinitionAuthoringPostgres_ListDefinitionsPagesByKeyset(t *testing.T) {
+	ctx := t.Context()
+	db := authoringDB(t)
+	validators := Validators{Skip: SkipValidator()}
+	catalog, err := lifecycle.NewPostgresCatalog(db, lifecycle.Config{ValidateConnection: validators.Func()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	type seed struct {
+		definitionID, revisionID string
+		retired                  bool
+	}
+	// Created out of order, so the listing's order is the query's.
+	seeds := []seed{
+		{"gamma", "v2", true}, {"alpha", "v2", false}, {"delta", "v1", false},
+		{"beta", "v1", true}, {"gamma", "v1", false}, {"alpha", "v1", false},
+	}
+	for _, seed := range seeds {
+		revision := testDefinitionRevision(t, seed.definitionID, seed.revisionID, "mllp-"+seed.definitionID)
+		snapshot, err := catalog.CreateDraft(ctx, revision)
+		if err != nil {
+			t.Fatalf("create %s/%s: %v", seed.definitionID, seed.revisionID, err)
+		}
+		if !seed.retired {
+			continue
+		}
+		snapshot, err = catalog.ValidateConnection(WithMode(ctx, ModeSkip), testCommand(revision, snapshot.Version, "skip validation to seed a retired revision"))
+		if err != nil {
+			t.Fatalf("validate %s/%s: %v", seed.definitionID, seed.revisionID, err)
+		}
+		for _, step := range []func(context.Context, lifecycle.Command) (lifecycle.Snapshot, error){catalog.Approve, catalog.Publish, catalog.Retire} {
+			snapshot, err = step(ctx, testCommand(revision, snapshot.Version, "seed a retired revision"))
+			if err != nil {
+				t.Fatalf("advance %s/%s from %s: %v", seed.definitionID, seed.revisionID, snapshot.State, err)
+			}
+		}
+		if snapshot.State != integration.DeploymentStateRetired {
+			t.Fatalf("%s/%s state = %s, want retired", seed.definitionID, seed.revisionID, snapshot.State)
+		}
+	}
+
+	ref := func(definitionID, revisionID string) string { return definitionID + "/" + revisionID }
+	for _, test := range []struct {
+		includeRetired bool
+		want           []string
+	}{
+		{false, []string{ref("alpha", "v1"), ref("alpha", "v2"), ref("delta", "v1"), ref("gamma", "v1")}},
+		{true, []string{ref("alpha", "v1"), ref("alpha", "v2"), ref("beta", "v1"), ref("delta", "v1"), ref("gamma", "v1"), ref("gamma", "v2")}},
+	} {
+		var got []string
+		afterDefinitionID, afterRevisionID := "", ""
+		for pages := 0; ; pages++ {
+			if pages > len(test.want) {
+				t.Fatalf("includeRetired=%v: paging did not end; read %v", test.includeRetired, got)
+			}
+			page, err := catalog.ListDefinitions(ctx, testTenant, test.includeRetired, afterDefinitionID, afterRevisionID, 2)
+			if err != nil {
+				t.Fatalf("includeRetired=%v: page after %q/%q: %v", test.includeRetired, afterDefinitionID, afterRevisionID, err)
+			}
+			if len(page) > 2 {
+				t.Fatalf("includeRetired=%v: page of %d rows over the limit of 2", test.includeRetired, len(page))
+			}
+			for _, row := range page {
+				if row.Revision.Reference() != row.Snapshot.DefinitionRevision {
+					t.Fatalf("row revision %+v does not match its snapshot %+v", row.Revision.Reference(), row.Snapshot.DefinitionRevision)
+				}
+				got = append(got, ref(row.Snapshot.DefinitionRevision.ArtifactID, row.Snapshot.DefinitionRevision.RevisionID))
+			}
+			if len(page) < 2 {
+				break
+			}
+			last := page[len(page)-1].Snapshot.DefinitionRevision
+			afterDefinitionID, afterRevisionID = last.ArtifactID, last.RevisionID
+		}
+		if !reflect.DeepEqual(got, test.want) {
+			t.Fatalf("includeRetired=%v: paged %v, want %v", test.includeRetired, got, test.want)
+		}
+
+		service, err := NewService(Config{Catalog: catalog, Revisions: &fakeRevisions{}, Registry: &Registry{}, TenantID: testTenant})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := service.List(authoringCaller(ReadRole), test.includeRetired)
+		if err != nil || len(rows) != len(test.want) {
+			t.Fatalf("includeRetired=%v: service list = %d rows, %v", test.includeRetired, len(rows), err)
+		}
+		for index, row := range rows {
+			if got := ref(row.Snapshot.DefinitionRevision.ArtifactID, row.Snapshot.DefinitionRevision.RevisionID); got != test.want[index] {
+				t.Fatalf("includeRetired=%v: service row %d = %s, want %s", test.includeRetired, index, got, test.want[index])
+			}
+		}
+	}
+
+	for _, test := range []struct {
+		name                               string
+		tenantID                           string
+		afterDefinitionID, afterRevisionID string
+		limit                              int
+	}{
+		{name: "limit over 500", tenantID: testTenant, limit: 501},
+		{name: "zero limit", tenantID: testTenant, limit: 0},
+		{name: "invalid tenant", tenantID: " tenant-a", limit: 2},
+		{name: "cursor without a revision", tenantID: testTenant, afterDefinitionID: "alpha", limit: 2},
+		{name: "cursor without a definition", tenantID: testTenant, afterRevisionID: "v1", limit: 2},
+		{name: "invalid cursor", tenantID: testTenant, afterDefinitionID: "alpha\n", afterRevisionID: "v1", limit: 2},
+	} {
+		rows, err := catalog.ListDefinitions(ctx, test.tenantID, true, test.afterDefinitionID, test.afterRevisionID, test.limit)
+		if !errors.Is(err, lifecycle.ErrInvalidCommand) || rows != nil {
+			t.Fatalf("%s: = %d rows, %v; want ErrInvalidCommand", test.name, len(rows), err)
+		}
+	}
+}
+
+// testDefinitionRevision is testDefinition at a chosen revision ID, so one
+// definition can hold several revisions.
+func testDefinitionRevision(t *testing.T, definitionID, revisionID, sourceArtifactID string) integration.IntegrationDefinitionRevision {
+	t.Helper()
+	revision, err := BuildDefinition(Draft{
+		DefinitionID: definitionID, RevisionID: revisionID, TenantID: testTenant,
+		Source: Source{
+			Ref:      integration.ArtifactRevisionRef{ArtifactID: sourceArtifactID, RevisionID: "1", Digest: testDigest('a')},
+			SourceID: sourceArtifactID, Kind: SourceKindMLLP,
+		},
+		Profile:  integration.ArtifactRevisionRef{ArtifactID: "profile-adt", RevisionID: "1", Digest: testDigest('b')},
+		Workflow: integration.ArtifactRevisionRef{ArtifactID: "workflow-adt", RevisionID: "1", Digest: testDigest('c')},
+		Destinations: []Destination{{Ref: integration.DestinationRevisionRef{
+			ArtifactRevisionRef: integration.ArtifactRevisionRef{ArtifactID: "fhir-primary", RevisionID: "1", Digest: testDigest('d')},
+			Class:               integration.DestinationClassSandbox,
+		}}},
+		Policy:     DefaultPolicy(),
+		Deployment: DefaultDeploymentPolicy(0),
+		Created: integration.AuditEnvelope{
+			TenantID: testTenant, Principal: testPrincipal(), Reason: "author a test definition",
+			OccurredAt: time.Now().UTC().Truncate(time.Second),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return revision
 }
 
 func contains(values []string, wanted string) bool {

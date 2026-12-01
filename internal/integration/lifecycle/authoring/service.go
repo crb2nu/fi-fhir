@@ -22,8 +22,11 @@ const (
 	WriteRole = connection.WriteRole
 	// MaxReasonBytes bounds every write's reason.
 	MaxReasonBytes = 1024
-	// MaxDefinitions bounds one List call.
+	// MaxDefinitions is the page size List reads the catalog in.
 	MaxDefinitions = 500
+	// MaxListedDefinitions bounds the rows one List call returns; a tenant
+	// holding more is ErrTooManyDefinitions, never a truncated list.
+	MaxListedDefinitions = 5000
 	// MaxDestinations bounds one draft's destination list.
 	MaxDestinations = 32
 )
@@ -38,6 +41,9 @@ var (
 	ErrForbidden = errors.New("integration definition authoring forbidden")
 	// ErrInvalidRequest is a malformed identifier, reason, version, or mode.
 	ErrInvalidRequest = errors.New("invalid integration definition request")
+	// ErrTooManyDefinitions means the tenant holds more definition revisions
+	// than List returns. It wraps ErrInvalidRequest so callers refuse it.
+	ErrTooManyDefinitions = fmt.Errorf("%w: more than %d definition revisions to list", ErrInvalidRequest, MaxListedDefinitions)
 	// ErrRealUnavailable means this replica cannot run a real check for the
 	// definition's source: only the batch source it mounts, whose credentials
 	// it holds, can be validated for real.
@@ -52,7 +58,9 @@ type Catalog interface {
 	CreateDraft(context.Context, integration.IntegrationDefinitionRevision) (lifecycle.Snapshot, error)
 	GetSnapshot(ctx context.Context, tenantID, definitionID, revisionID string) (lifecycle.Snapshot, error)
 	GetDefinition(ctx context.Context, tenantID, definitionID, revisionID string) (lifecycle.DefinitionRow, error)
-	ListDefinitions(ctx context.Context, tenantID string, includeRetired bool, limit int) ([]lifecycle.DefinitionRow, error)
+	ListDefinitions(
+		ctx context.Context, tenantID string, includeRetired bool, afterDefinitionID, afterRevisionID string, limit int,
+	) ([]lifecycle.DefinitionRow, error)
 	GetValidation(ctx context.Context, validationID string) (lifecycle.ValidationRecord, error)
 	GetRelease(ctx context.Context, releaseID string) (lifecycle.ReleaseRecord, error)
 	ListEvents(ctx context.Context, tenantID, definitionID, revisionID string) ([]lifecycle.EventRecord, error)
@@ -172,13 +180,36 @@ type Definition struct {
 	Approval   *lifecycle.EventRecord
 }
 
-// List returns the tenant's definition revisions with their snapshots.
+// List returns every one of the tenant's definition revisions with their
+// snapshots, ordered by definition and revision. It reads the catalog in
+// keyset pages of MaxDefinitions until a short page; a tenant holding more
+// than MaxListedDefinitions is ErrTooManyDefinitions, never a short list.
 func (s *Service) List(ctx context.Context, includeRetired bool) ([]lifecycle.DefinitionRow, error) {
 	security, err := s.authorize(ctx, ReadRole)
 	if err != nil {
 		return nil, err
 	}
-	return s.catalog.ListDefinitions(ctx, security.TenantID, includeRetired, MaxDefinitions)
+	var rows []lifecycle.DefinitionRow
+	afterDefinitionID, afterRevisionID := "", ""
+	for {
+		page, err := s.catalog.ListDefinitions(ctx, security.TenantID, includeRetired, afterDefinitionID, afterRevisionID, MaxDefinitions)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows)+len(page) > MaxListedDefinitions {
+			return nil, ErrTooManyDefinitions
+		}
+		rows = append(rows, page...)
+		if len(page) < MaxDefinitions {
+			break
+		}
+		last := page[len(page)-1].Snapshot.DefinitionRevision
+		afterDefinitionID, afterRevisionID = last.ArtifactID, last.RevisionID
+	}
+	if rows == nil {
+		rows = make([]lifecycle.DefinitionRow, 0)
+	}
+	return rows, nil
 }
 
 // Get returns one definition revision with its evidence, or lifecycle.ErrNotFound.
