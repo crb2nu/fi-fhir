@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -44,7 +46,18 @@ type fakeCatalog struct {
 	creates   int
 	validate  lifecycle.ConnectionValidatorFunc
 	validated chan struct{}
+	// listCalls records every ListDefinitions call; listFailAt, when
+	// positive, fails the call with that 1-based number.
+	listCalls  []listCall
+	listFailAt int
 }
+
+type listCall struct {
+	afterDefinitionID, afterRevisionID string
+	limit                              int
+}
+
+var errListFailed = errors.New("fake list failure")
 
 func newFakeCatalog() *fakeCatalog {
 	return &fakeCatalog{rows: map[string]lifecycle.DefinitionRow{}}
@@ -82,14 +95,50 @@ func (c *fakeCatalog) GetDefinition(_ context.Context, _, definitionID, revision
 	return row, nil
 }
 
-func (c *fakeCatalog) ListDefinitions(context.Context, string, bool, int) ([]lifecycle.DefinitionRow, error) {
+// ListDefinitions is the catalog's keyset page over the rows sorted by
+// (definition, revision): rows strictly after the cursor, at most limit.
+func (c *fakeCatalog) ListDefinitions(
+	_ context.Context, _ string, includeRetired bool, afterDefinitionID, afterRevisionID string, limit int,
+) ([]lifecycle.DefinitionRow, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	rows := make([]lifecycle.DefinitionRow, 0, len(c.rows))
+	c.listCalls = append(c.listCalls, listCall{afterDefinitionID: afterDefinitionID, afterRevisionID: afterRevisionID, limit: limit})
+	if limit <= 0 || limit > 500 || (afterDefinitionID == "") != (afterRevisionID == "") {
+		return nil, lifecycle.ErrInvalidCommand
+	}
+	if c.listFailAt > 0 && len(c.listCalls) == c.listFailAt {
+		return nil, errListFailed
+	}
+	sorted := make([]lifecycle.DefinitionRow, 0, len(c.rows))
 	for _, row := range c.rows {
+		if includeRetired || row.Snapshot.State != integration.DeploymentStateRetired {
+			sorted = append(sorted, row)
+		}
+	}
+	sort.Slice(sorted, func(i, j int) bool { return rowBefore(sorted[i], sorted[j]) })
+	cursor := integration.ArtifactRevisionRef{ArtifactID: afterDefinitionID, RevisionID: afterRevisionID}
+	rows := make([]lifecycle.DefinitionRow, 0)
+	for _, row := range sorted {
+		if afterDefinitionID != "" && !refBefore(cursor, row.Snapshot.DefinitionRevision) {
+			continue
+		}
+		if len(rows) == limit {
+			break
+		}
 		rows = append(rows, row)
 	}
 	return rows, nil
+}
+
+func rowBefore(a, b lifecycle.DefinitionRow) bool {
+	return refBefore(a.Snapshot.DefinitionRevision, b.Snapshot.DefinitionRevision)
+}
+
+func refBefore(a, b integration.ArtifactRevisionRef) bool {
+	if a.ArtifactID != b.ArtifactID {
+		return a.ArtifactID < b.ArtifactID
+	}
+	return a.RevisionID < b.RevisionID
 }
 
 func (c *fakeCatalog) GetValidation(context.Context, string) (lifecycle.ValidationRecord, error) {
@@ -596,5 +645,115 @@ func TestServiceRegistryOmissions_EmptyWhenEveryEntryResolves(t *testing.T) {
 	omissions, err := fixture.service.RegistryOmissions(tenantCaller(testTenant, ReadRole))
 	if err != nil || omissions == nil || len(omissions) != 0 {
 		t.Fatalf("omissions = %#v, %v; want an empty, non-nil list", omissions, err)
+	}
+}
+
+// seedListing fills the catalog with n snapshots, row i being revision
+// r<i> of definition def-<(i+1)/2>: every definition but the first holds two
+// revisions, so the page boundaries at 500 and 1000 fall between two
+// revisions of one definition.
+func seedListing(catalog *fakeCatalog, n int) []integration.ArtifactRevisionRef {
+	want := make([]integration.ArtifactRevisionRef, 0, n)
+	for index := 0; index < n; index++ {
+		ref := integration.ArtifactRevisionRef{
+			ArtifactID: fmt.Sprintf("def-%05d", (index+1)/2), RevisionID: fmt.Sprintf("r%05d", index), Digest: testDigest('a'),
+		}
+		catalog.rows[ref.ArtifactID+"/"+ref.RevisionID] = lifecycle.DefinitionRow{Snapshot: lifecycle.Snapshot{
+			TenantID: testTenant, DefinitionRevision: ref, State: integration.DeploymentStateDraft, Version: 1,
+		}}
+		want = append(want, ref)
+	}
+	return want
+}
+
+func listingService(t *testing.T, catalog *fakeCatalog) *Service {
+	t.Helper()
+	service, err := NewService(Config{
+		Catalog: catalog, Revisions: &fakeRevisions{}, Registry: goldenRegistry(t), TenantID: testTenant,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return service
+}
+
+func TestServiceList_PagesByKeysetUntilAShortPage(t *testing.T) {
+	for _, test := range []struct {
+		rows  int
+		calls int
+	}{
+		{rows: 0, calls: 1},
+		{rows: 499, calls: 1},
+		{rows: 500, calls: 2},
+		{rows: 501, calls: 2},
+		{rows: 1001, calls: 3},
+		{rows: MaxListedDefinitions, calls: MaxListedDefinitions/MaxDefinitions + 1},
+	} {
+		t.Run(fmt.Sprint(test.rows), func(t *testing.T) {
+			catalog := newFakeCatalog()
+			want := seedListing(catalog, test.rows)
+			if test.rows >= 1001 && (want[499].ArtifactID != want[500].ArtifactID || want[999].ArtifactID != want[1000].ArtifactID) {
+				t.Fatal("seed does not split a definition's revisions across a page boundary")
+			}
+			rows, err := listingService(t, catalog).List(tenantCaller(testTenant, ReadRole), false)
+			if err != nil || rows == nil {
+				t.Fatalf("list = %v rows, %v", len(rows), err)
+			}
+			if len(rows) != len(want) {
+				t.Fatalf("list returned %d rows, want %d", len(rows), len(want))
+			}
+			for index, row := range rows {
+				if row.Snapshot.DefinitionRevision != want[index] {
+					t.Fatalf("row %d = %+v, want %+v (a duplicate, a gap or out of order)", index, row.Snapshot.DefinitionRevision, want[index])
+				}
+			}
+			if len(catalog.listCalls) != test.calls {
+				t.Fatalf("catalog read %d pages, want %d", len(catalog.listCalls), test.calls)
+			}
+			for index, call := range catalog.listCalls {
+				wantCall := listCall{limit: MaxDefinitions}
+				if index > 0 {
+					last := want[index*MaxDefinitions-1]
+					wantCall.afterDefinitionID, wantCall.afterRevisionID = last.ArtifactID, last.RevisionID
+				}
+				if call != wantCall {
+					t.Fatalf("page %d call = %+v, want %+v", index, call, wantCall)
+				}
+			}
+		})
+	}
+}
+
+func TestServiceList_RefusesMoreThanTheCeilingRatherThanTruncating(t *testing.T) {
+	catalog := newFakeCatalog()
+	seedListing(catalog, MaxListedDefinitions+1)
+	rows, err := listingService(t, catalog).List(tenantCaller(testTenant, ReadRole), false)
+	if !errors.Is(err, ErrTooManyDefinitions) || !errors.Is(err, ErrInvalidRequest) || rows != nil {
+		t.Fatalf("list over the ceiling = %d rows, %v; want nil, ErrTooManyDefinitions", len(rows), err)
+	}
+}
+
+func TestServiceList_ACatalogErrorMidwayReturnsNoRows(t *testing.T) {
+	catalog := newFakeCatalog()
+	seedListing(catalog, 1001)
+	catalog.listFailAt = 2
+	rows, err := listingService(t, catalog).List(tenantCaller(testTenant, ReadRole), false)
+	if !errors.Is(err, errListFailed) || rows != nil {
+		t.Fatalf("list with a failing second page = %d rows, %v; want nil, the catalog error", len(rows), err)
+	}
+}
+
+func TestServiceList_ExcludesRetiredUnlessAsked(t *testing.T) {
+	catalog := newFakeCatalog()
+	want := seedListing(catalog, 501)
+	retired := catalog.rows[want[500].ArtifactID+"/"+want[500].RevisionID]
+	retired.Snapshot.State = integration.DeploymentStateRetired
+	catalog.rows[want[500].ArtifactID+"/"+want[500].RevisionID] = retired
+	service := listingService(t, catalog)
+	if rows, err := service.List(tenantCaller(testTenant, ReadRole), false); err != nil || len(rows) != 500 {
+		t.Fatalf("list without retired = %d rows, %v; want 500", len(rows), err)
+	}
+	if rows, err := service.List(tenantCaller(testTenant, ReadRole), true); err != nil || len(rows) != 501 {
+		t.Fatalf("list with retired = %d rows, %v; want 501", len(rows), err)
 	}
 }
