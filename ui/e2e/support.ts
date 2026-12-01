@@ -205,20 +205,36 @@ export function hl7PreviewButton(page: Page) {
  * at ~3 s each, the stream opening, and then runSessionPreview — some 25
  * sequential store round trips, each committed — still unanswered when the
  * budget ran out. The run is slow under load, not broken; the retries passed.
+ * Since `a74dc2659` (2026-09-27) a run makes 3 store calls, not ~25.
+ *
+ * Measured 2026-12-01 from the HTML reports of every test:ui-e2e job that ran
+ * between 2026-11-16 and 2026-11-30: 31 jobs (9 main, 10 merge train, 12
+ * merge request; 16 on ci-7900xtx, 12 on ci-radeonvii, 3 on ci-vm-lane), two
+ * samples per job (operator-bundle check 3 and visual V3), 62 samples per
+ * wait, none failed. The step durations are the waits below, exactly.
  *
  * PREVIEW_STREAM_OPEN_TIMEOUT: from the click to the SSE response — the
  * session and its sample created, the stream answered 200 text/event-stream.
- * `runStreamingSessionPreview` itself abandons a stream that has not opened
- * in 5 s, so this already holds the client's own limit.
+ * Measured: median 89 ms, p95 200 ms, max 370 ms (ci-vm-lane). Not lowered:
+ * `runStreamingSessionPreview` gives the stream 5 s to open, a timer that
+ * starts only after the two mutations have answered, so the floor is 5 s plus
+ * those mutations. Ten seconds keeps the test from failing a stream the
+ * client would still accept, through a 3 s stall like the slowest whole
+ * Preview of the window (session E3-1, job 529299: 2997 ms click to run).
  */
 export const PREVIEW_STREAM_OPEN_TIMEOUT = 10_000;
 
 /**
- * PREVIEW_RUN_TIMEOUT: from an open stream to the run's terminal state. The
- * run's own budget, separate from the stream's, sized for the saturated
- * runner rather than the idle one.
+ * PREVIEW_RUN_TIMEOUT: from an open stream to the run's terminal state.
+ * Measured (same 62 samples): median 48 ms, p95 164 ms, max 420 ms
+ * (ci-vm-lane). Three times the maximum is 1.3 s, below the floor: the suite's
+ * own 10 s expect timeout (playwright.config.ts), since this path is the one
+ * known to slow under load. Sized instead for the only saturation on record,
+ * ~3 s per committed round trip (2026-09-27): 3 store calls × 3 s = 9 s,
+ * × 1.6 (the margin above which wall-clock gates on this runner pool stop
+ * failing) = 14.4 s, rounded up to 15 s. Was 60 s until 2026-12-01.
  */
-export const PREVIEW_RUN_TIMEOUT = 60_000;
+export const PREVIEW_RUN_TIMEOUT = 15_000;
 
 /**
  * Clicks HL7 intake's Preview and proves the run went to the session engine
