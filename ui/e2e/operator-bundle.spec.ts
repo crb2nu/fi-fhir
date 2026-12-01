@@ -19,6 +19,7 @@ import {
   selects,
   watchPage
 } from './support';
+import { startMountReplica } from './mount-replica';
 
 test('1. auth status: trusted network, operator plane readable, integrationSessionEvents streamable', async ({
   request
@@ -509,26 +510,93 @@ test('E1-1. definitions: an MLLP source becomes a published definition through t
 
   const details = page.getByTestId('definition-details');
   await expect(details).toHaveAttribute('data-state', 'draft');
+  // The section's note names every code, so read the record's own rows.
+  const validation = details.getByTestId('definition-validation');
+  const recorded = (key: string) => validation.locator('dt', { hasText: new RegExp(`^${key}$`) }).locator('xpath=following-sibling::dd[1]');
+  const validate = async (mode: 'static' | 'skip', reason: string) => {
+    await details.getByTestId(`definition-mode-${mode}`).check();
+    await details.getByTestId('definition-validate').click();
+    await e1Confirm(page, 'Record validation', 'validateIntegrationDefinition', reason);
+  };
 
-  // STATIC contacts nothing and says so: this stack mounts no MLLP listener
-  // (check 9), and E-0's fixture mounts none either (its ingress runs in side
-  // processes bound to the registry's adt-east definition, whose source digest
-  // is no compiled catalog revision), so the evidence is recorded as failed,
-  // SOURCE_NOT_MOUNTED, and SKIP carries the draft forward.
-  await details.getByTestId('definition-mode-static').check();
-  await details.getByTestId('definition-validate').click();
-  await e1Confirm(page, 'Record validation', 'validateIntegrationDefinition', 'E1: static check of the east source');
-  await expect(details.getByTestId('definition-validation')).toContainText('VALIDATION_STATIC');
-  await expect(details.getByTestId('definition-validation')).toContainText('SOURCE_NOT_MOUNTED');
+  // The negative control. STATIC contacts nothing: it passes only when a
+  // replica with a fresh heartbeat mounts the exact source digest. Nothing
+  // does yet — this stack mounts no MLLP listener (checks 8 and 9), and E-0's
+  // fixture processes bind the registry's adt-east, whose source digest is no
+  // compiled catalog revision — so the evidence is recorded as failed.
+  await validate('static', 'E1: static check of the east source');
+  await expect(recorded('Codes')).toHaveText('VALIDATION_STATIC, SOURCE_NOT_MOUNTED');
+  await expect(recorded('Result')).toHaveText('Failed');
   await expect(details).toHaveAttribute('data-state', 'draft');
   // REAL is not offered: this replica mounts no batch source.
   await expect(details.getByTestId('definition-mode-real')).toBeDisabled();
 
-  await details.getByTestId('definition-mode-skip').check();
-  await details.getByTestId('definition-validate').click();
-  await e1Confirm(page, 'Record validation', 'validateIntegrationDefinition', 'E1: smoke stack has no listener, skipping the check');
-  await expect(details).toHaveAttribute('data-state', 'validated');
-  await expect(details.getByTestId('definition-validation')).toContainText('VALIDATION_SKIPPED');
+  // The mount is the only thing that changes: a separate, short-lived replica
+  // mounts exactly the revision the draft names (e2e/mount-replica.ts), so
+  // the bundle API itself still mounts nothing.
+  const { connection } = await graphqlData<{ connection: { latestRevision: { revisionId: string } | null } | null }>(
+    request,
+    'query ($id: ID!) { connection(id: $id) { latestRevision { revisionId } } }',
+    { id: sourceId }
+  );
+  const revisionId = connection?.latestRevision?.revisionId ?? '';
+  expect(revisionId, `${sourceId} is compiled`).not.toBe('');
+  const { connectionRevision } = await graphqlData<{ connectionRevision: { digest: string; revisionJson: string } }>(
+    request,
+    'query ($id: ID!, $revision: ID!) { connectionRevision(artifactId: $id, revisionId: $revision) { digest revisionJson } }',
+    { id: sourceId, revision: revisionId }
+  );
+  // Starting a process and waiting on its first heartbeat is not page time.
+  testInfo.setTimeout(testInfo.timeout + 90_000);
+  const replica = await startMountReplica({
+    name: 'e1-mount',
+    revisionJson: connectionRevision.revisionJson,
+    definitionId,
+    port: 18097
+  });
+  try {
+    // The bundle API reads the fleet the way STATIC does: a fresh MLLP row
+    // with that digest, written by the process this test started (replica id
+    // hostname-pid), not by the API answering.
+    type Observation = { replicaId: string; adapter: string; digest: string | null; stale: boolean };
+    let mount: Observation | undefined;
+    let self = '';
+    await expect
+      .poll(
+        async () => {
+          const { engineRuntime } = await graphqlData<{ engineRuntime: { replicaId: string; observations: Observation[] } }>(
+            request,
+            '{ engineRuntime { replicaId observations { replicaId adapter digest stale } } }'
+          );
+          self = engineRuntime.replicaId;
+          mount = engineRuntime.observations.find(
+            (row) => row.adapter === 'mllp' && row.digest === connectionRevision.digest && !row.stale
+          );
+          return mount?.replicaId ?? null;
+        },
+        { message: 'a fresh MLLP observation carries the compiled digest', timeout: 30_000 }
+      )
+      .toMatch(new RegExp(`-${replica.pid}$`));
+    expect(mount?.replicaId, 'the mount is not the bundle API').not.toBe(self);
+
+    await validate('static', 'E1: static check, the east source now mounted');
+    await expect(recorded('Codes')).toHaveText('VALIDATION_STATIC, SOURCE_MOUNTED');
+    await expect(recorded('Result')).toHaveText('Passed');
+    await expect(details).toHaveAttribute('data-state', 'validated');
+
+    // SKIP keeps its own end-to-end assertion (nothing else records it through
+    // the UI): it checks nothing and passes, and the revision stays validated.
+    await validate('skip', 'E1: record a skipped check on the validated revision');
+    await expect(recorded('Codes')).toHaveText('VALIDATION_SKIPPED');
+    await expect(details).toHaveAttribute('data-state', 'validated');
+
+    // STATIC again, so the approval below rests on the mounted evidence.
+    await validate('static', 'E1: static check before approval');
+    await expect(recorded('Codes')).toHaveText('VALIDATION_STATIC, SOURCE_MOUNTED');
+    await expect(details).toHaveAttribute('data-state', 'validated');
+  } finally {
+    await replica.stop();
+  }
 
   await details.getByTestId('definition-approve').click();
   await e1Confirm(page, 'Approve', 'approveIntegrationDefinition', 'E1: approve the east definition');
