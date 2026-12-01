@@ -1,0 +1,1 @@
+The UI lockfile moves the transitive development dependency `cross-spawn` from 7.0.6 to 7.1.2 for GHSA-ghv9-86vm-4v8m (critical), which `security:npm-audit-ui` began reporting on 2026-12-01. Lockfile only; no manifest or shipped code changes.
