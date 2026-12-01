@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Planning notes under `.loom/` (execution specs, the worklog and the decision journal) are no longer tracked; `.gitignore` keeps them out.
+  - The repository mirrors to a public host. Code comments and docs that cite a note by name keep the citation.
+  - `scripts/worklog.sh check` and `scripts/decisions.sh check` pass on a clone that has no entries.
+
 ### Security
 
 - Go 1.26.11 in the module, CI and the container build, and `github.com/moby/go-archive` 0.3.0.

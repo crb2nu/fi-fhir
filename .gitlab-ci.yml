@@ -576,7 +576,9 @@ lint:docs:
     # Worklog entries are one file per entry so parallel branches stop
     # conflicting on a shared append-only file. This rejects a filename that
     # breaks date ordering, and a second entry appended into an existing file —
-    # the habit that would put the conflict back.
+    # the habit that would put the conflict back. Since 2026-11-16 the entries
+    # are local notes that .gitignore keeps out of the repository, so on a clone
+    # these two checks have nothing to read and pass.
     - bash scripts/worklog.sh check
     # Decisions are one file per entry too, since 2026-09-05: the single
     # append-only journal re-conflicted every open merge request each time a

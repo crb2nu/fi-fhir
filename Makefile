@@ -1008,7 +1008,8 @@ docs-validate:
 	bash scripts/decisions.sh check
 
 # Start a worklog entry. Entries are one file per entry under .loom/worklog/ so
-# that parallel branches never conflict on a shared append-only file.
+# that parallel branches never conflict on a shared append-only file. They are
+# local notes since 2026-11-16: .gitignore keeps them out of the repository.
 # Usage: make worklog-new TITLE="Short title of what you did"
 worklog-new:
 	@test -n "$(TITLE)" || { echo 'Usage: make worklog-new TITLE="Short title"'; exit 1; }
