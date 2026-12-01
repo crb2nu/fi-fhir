@@ -172,14 +172,14 @@ decision.
 
 A field's requirement is an AND-set, matching what the service behind it demands
 (`internal/integration/operator/service.go`), so the gate can never be more
-permissive than the service. Twenty-six fields have fine-grained requirements:
+permissive than the service. Twenty-three fields have fine-grained requirements:
 
 | Requirement | Root fields |
 |---|---|
 | `integration.operator` | `operatorReceipts`, `operatorMessageTrace`, `operatorDeliveryAttempts`, `operatorDeliveryAttempt`, `operatorDeadLetters`, `operatorCircuits`, `operatorAttemptAudit`, `operatorDeployments`, `operatorDeploymentEvents` |
 | `integration.operator` + `integration.delivery.operator` | `replayDelivery`, `resubmitMessage`, `discardDeadLetter` |
 | `integration.operator` + `integration.deployment.operator` | `pauseIntegrationDeployment`, `resumeIntegrationDeployment`, `retireIntegrationDeployment`, `deployIntegrationRelease` |
-| `clinical:read` | `event`, `events`, `patient`, `patients`, `patientTimeline`, `eventStatistics`, `activeEncounters`, `activeEncounter`, `activeEncounterByPatient`, `projectionStatus` |
+| `clinical:read` | `event`, `patient`, `patients`, `activeEncounters`, `activeEncounter`, `activeEncounterByPatient`, `projectionStatus` |
 
 `integration.phi.export` is not in the table on purpose. It gates the
 `includeRawPayload` argument of `exportIntegrationBundle`, not any field, so a
@@ -439,17 +439,19 @@ Implementation: `internal/api/graphql/resolvers/schema.resolvers.go`,
 `internal/api/graphql/resolvers/legacy_containment_test.go`, and
 `cmd/fi-fhir/main.go`.
 
-### Deprecated fields
+### Removed fields
 
-`Query.events`, `Query.patientTimeline` and `Query.eventStatistics` carry
-`@deprecated`. They read the legacy projection store, which `serve` no longer
-writes, and no UI document selects them. Use the operator canonical-event
-queries (`operatorCanonicalEvents`) instead. The fields still resolve; this is
-the first step of retiring the legacy event read paths, not a removal.
+`Query.events`, `Query.patientTimeline` and `Query.eventStatistics` were
+deprecated and have now been removed, together with the types only they
+returned (`EventConnection`, `EventEdge`, `EventOrderBy`, `EventOrderField`,
+`OrderDirection`, `PatientTimeline`, `TimelineEvent`, `EventStatistics`,
+`EventTypeCount`, `SourceCount`). They read the legacy projection store, which
+`serve` no longer writes, and no UI document selected them. Use the operator
+canonical-event queries (`operatorCanonicalEvents`,
+`operatorAdmissionStatistics`) instead.
 
-`eventStream` and `event(id:)` are deliberately not deprecated: the IDE runtime
-output panel still subscribes to `eventStream`, and `event(id:)` is outside
-this step.
+`eventStream` and `event(id:)` remain: the IDE runtime output panel still
+subscribes to `eventStream`, and `event(id:)` is outside this step.
 
 ## Verification
 

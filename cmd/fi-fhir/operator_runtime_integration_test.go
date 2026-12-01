@@ -262,7 +262,7 @@ func TestIntegrationOperatorRuntimeWithoutIngress(t *testing.T) {
 		t.Fatalf("synthetic preview did not produce one preview-only admission: %s", previewData["previewIntegrationMessage"])
 	}
 
-	const clinicalQuery = `query { events(first: 1) { edges { node { id } } } }`
+	const clinicalQuery = `query { patients(first: 1) { edges { node { mrn } } } }`
 	for name, query := range map[string]string{
 		"clinical reads": clinicalQuery,
 		"replay":         `mutation { replayDelivery(input: {attemptId:"synthetic", reason:"forbidden test", idempotencyKey:"test"}) { kind } }`,

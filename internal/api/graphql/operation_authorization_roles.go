@@ -134,11 +134,8 @@ var rootFieldRoles = map[ast.Operation]map[string][]string{
 
 		// Clinical event, patient, and projection read surface.
 		"event":                    clinicalRead,
-		"events":                   clinicalRead,
 		"patient":                  clinicalRead,
 		"patients":                 clinicalRead,
-		"patientTimeline":          clinicalRead,
-		"eventStatistics":          clinicalRead,
 		"activeEncounters":         clinicalRead,
 		"activeEncounter":          clinicalRead,
 		"activeEncounterByPatient": clinicalRead,

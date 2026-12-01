@@ -392,43 +392,6 @@ type WorkflowEventNotification struct {
 // Event Sourcing / Projection Types
 // =============================================================================
 
-// TimelineEvent represents a single event in a patient's timeline projection.
-type TimelineEvent struct {
-	Position  int       `json:"position"`
-	Timestamp time.Time `json:"timestamp"`
-	EventType string    `json:"eventType"`
-	Summary   string    `json:"summary"`
-	StreamID  string    `json:"streamId"`
-	Source    *string   `json:"source,omitempty"`
-}
-
-// PatientTimeline is a projection showing chronological events for a patient.
-type PatientTimeline struct {
-	MRN         string          `json:"mrn"`
-	Events      []TimelineEvent `json:"events"`
-	LastUpdated time.Time       `json:"lastUpdated"`
-	EventCount  int             `json:"eventCount"`
-}
-
-// EventTypeCount represents a count of events by type for statistics.
-type EventTypeCount struct {
-	EventType string `json:"eventType"`
-	Count     int    `json:"count"`
-}
-
-// SourceCount represents a count of events by source for statistics.
-type SourceCount struct {
-	Source string `json:"source"`
-	Count  int    `json:"count"`
-}
-
-// EventStatistics provides aggregate statistics across all events.
-type EventStatistics struct {
-	TotalEvents int              `json:"totalEvents"`
-	ByType      []EventTypeCount `json:"byType"`
-	BySource    []SourceCount    `json:"bySource"`
-}
-
 // ActiveEncounter represents a currently active patient encounter (census view).
 type ActiveEncounter struct {
 	ID          string    `json:"id"`

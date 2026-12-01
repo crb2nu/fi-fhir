@@ -145,87 +145,6 @@ func TestQueryResolver_Event(t *testing.T) {
 	}
 }
 
-func TestQueryResolver_Events(t *testing.T) {
-	memStore := store.NewMemoryStore()
-	resolver := NewResolver(WithStore(memStore))
-	queryResolver := &queryResolver{resolver}
-
-	ctx := context.Background()
-
-	// Add multiple events
-	for i := 0; i < 5; i++ {
-		event := &model.VitalSignEvent{
-			BaseEventFields: model.BaseEventFields{
-				ID:        "vs-" + string(rune('A'+i)),
-				Type:      model.EventTypeVitalSign,
-				Timestamp: time.Now().Add(time.Duration(i) * time.Hour),
-				Source:    "vitals",
-			},
-			Patient: model.Patient{MRN: "MRN001"},
-		}
-		memStore.SaveEvent(ctx, event)
-	}
-
-	// Query events
-	first := 10
-	conn, err := queryResolver.Events(ctx, nil, &first, nil, nil)
-	if err != nil {
-		t.Fatalf("Events query failed: %v", err)
-	}
-
-	if conn.TotalCount != 5 {
-		t.Errorf("Expected 5 events, got %d", conn.TotalCount)
-	}
-}
-
-func TestQueryResolver_Events_WithFilter(t *testing.T) {
-	memStore := store.NewMemoryStore()
-	resolver := NewResolver(WithStore(memStore))
-	queryResolver := &queryResolver{resolver}
-
-	ctx := context.Background()
-
-	// Add different event types
-	memStore.SaveEvent(ctx, &model.PatientAdmitEvent{
-		BaseEventFields: model.BaseEventFields{
-			ID:        "admit-1",
-			Type:      model.EventTypePatientAdmit,
-			Timestamp: time.Now(),
-			Source:    "adt",
-		},
-	})
-	memStore.SaveEvent(ctx, &model.LabResultEvent{
-		BaseEventFields: model.BaseEventFields{
-			ID:        "lab-1",
-			Type:      model.EventTypeLabResult,
-			Timestamp: time.Now(),
-			Source:    "lab",
-		},
-	})
-	memStore.SaveEvent(ctx, &model.VitalSignEvent{
-		BaseEventFields: model.BaseEventFields{
-			ID:        "vs-1",
-			Type:      model.EventTypeVitalSign,
-			Timestamp: time.Now(),
-			Source:    "vitals",
-		},
-	})
-
-	// Query with type filter
-	filter := &model.EventFilter{
-		Types: []model.EventType{model.EventTypeLabResult},
-	}
-	first := 10
-	conn, err := queryResolver.Events(ctx, filter, &first, nil, nil)
-	if err != nil {
-		t.Fatalf("Events query failed: %v", err)
-	}
-
-	if conn.TotalCount != 1 {
-		t.Errorf("Expected 1 event, got %d", conn.TotalCount)
-	}
-}
-
 func TestQueryResolver_Patient(t *testing.T) {
 	memStore := store.NewMemoryStore()
 	resolver := NewResolver(WithStore(memStore))
@@ -482,42 +401,6 @@ PV1|1|I|ICU^101`,
 // =============================================================================
 // Projection Resolver Tests
 // =============================================================================
-
-func TestQueryResolver_PatientTimeline(t *testing.T) {
-	resolver := NewResolver()
-	queryResolver := &queryResolver{resolver}
-
-	ctx := context.Background()
-
-	// Query timeline for non-existent patient (should return nil, not error)
-	timeline, err := queryResolver.PatientTimeline(ctx, "MRN001", nil, nil, nil)
-	if err != nil {
-		t.Fatalf("PatientTimeline query failed: %v", err)
-	}
-	if timeline != nil {
-		t.Errorf("Expected nil timeline for non-existent patient, got %v", timeline)
-	}
-}
-
-func TestQueryResolver_EventStatistics(t *testing.T) {
-	resolver := NewResolver()
-	queryResolver := &queryResolver{resolver}
-
-	ctx := context.Background()
-
-	// Query statistics (should return empty stats for fresh projection)
-	stats, err := queryResolver.EventStatistics(ctx)
-	if err != nil {
-		t.Fatalf("EventStatistics query failed: %v", err)
-	}
-	if stats == nil {
-		t.Fatal("Expected non-nil statistics")
-	}
-	// Empty projection should have zero total events
-	if stats.TotalEvents != 0 {
-		t.Errorf("Expected 0 total events for fresh projection, got %d", stats.TotalEvents)
-	}
-}
 
 func TestQueryResolver_ActiveEncounters(t *testing.T) {
 	resolver := NewResolver()

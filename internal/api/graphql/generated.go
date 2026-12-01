@@ -463,28 +463,6 @@ type ComplexityRoot struct {
 		Priority    func(childComplexity int) int
 	}
 
-	EventConnection struct {
-		Edges      func(childComplexity int) int
-		PageInfo   func(childComplexity int) int
-		TotalCount func(childComplexity int) int
-	}
-
-	EventEdge struct {
-		Cursor func(childComplexity int) int
-		Node   func(childComplexity int) int
-	}
-
-	EventStatistics struct {
-		BySource    func(childComplexity int) int
-		ByType      func(childComplexity int) int
-		TotalEvents func(childComplexity int) int
-	}
-
-	EventTypeCount struct {
-		Count     func(childComplexity int) int
-		EventType func(childComplexity int) int
-	}
-
 	ExplainedWarning struct {
 		Code          func(childComplexity int) int
 		Explanation   func(childComplexity int) int
@@ -1426,13 +1404,6 @@ type ComplexityRoot struct {
 		Node   func(childComplexity int) int
 	}
 
-	PatientTimeline struct {
-		EventCount  func(childComplexity int) int
-		Events      func(childComplexity int) int
-		LastUpdated func(childComplexity int) int
-		MRN         func(childComplexity int) int
-	}
-
 	PendingAutoroute struct {
 		Alternates       func(childComplexity int) int
 		Confidence       func(childComplexity int) int
@@ -1541,8 +1512,6 @@ type ComplexityRoot struct {
 		DebugSession                 func(childComplexity int, id string) int
 		EngineRuntime                func(childComplexity int) int
 		Event                        func(childComplexity int, id string) int
-		EventStatistics              func(childComplexity int) int
-		Events                       func(childComplexity int, filter *model.EventFilter, first *int, after *string, orderBy *model.EventOrderBy) int
 		ExplainWarnings              func(childComplexity int, warnings []model.ParseWarningInput, format model.SourceFormat) int
 		ExplainWorkflow              func(childComplexity int, input model.ExplainWorkflowInput) int
 		ExportMappingsCSV            func(childComplexity int, input *model.ListMappingsInput) int
@@ -1576,7 +1545,6 @@ type ComplexityRoot struct {
 		ParsePreview                 func(childComplexity int, format model.SourceFormat, data string, source *string) int
 		ParsePreviewWithProfile      func(childComplexity int, format model.SourceFormat, data string, source *string, profileID *string) int
 		Patient                      func(childComplexity int, mrn string) int
-		PatientTimeline              func(childComplexity int, mrn string, fromTimestamp *time.Time, toTimestamp *time.Time, limit *int) int
 		Patients                     func(childComplexity int, filter *model.PatientFilter, first *int, after *string) int
 		PendingAutorouteStats        func(childComplexity int) int
 		Profile                      func(childComplexity int, id string) int
@@ -1773,11 +1741,6 @@ type ComplexityRoot struct {
 		Type   func(childComplexity int) int
 	}
 
-	SourceCount struct {
-		Count  func(childComplexity int) int
-		Source func(childComplexity int) int
-	}
-
 	SourceProfile struct {
 		CreatedAt   func(childComplexity int) int
 		CreatedBy   func(childComplexity int) int
@@ -1850,15 +1813,6 @@ type ComplexityRoot struct {
 		ID           func(childComplexity int) int
 		SourceSystem func(childComplexity int) int
 		TargetSystem func(childComplexity int) int
-	}
-
-	TimelineEvent struct {
-		EventType func(childComplexity int) int
-		Position  func(childComplexity int) int
-		Source    func(childComplexity int) int
-		StreamID  func(childComplexity int) int
-		Summary   func(childComplexity int) int
-		Timestamp func(childComplexity int) int
 	}
 
 	ToleranceConfig struct {
@@ -2132,7 +2086,6 @@ type MutationResolver interface {
 }
 type QueryResolver interface {
 	Event(ctx context.Context, id string) (model.Event, error)
-	Events(ctx context.Context, filter *model.EventFilter, first *int, after *string, orderBy *model.EventOrderBy) (*model.EventConnection, error)
 	Patient(ctx context.Context, mrn string) (*model.Patient, error)
 	Patients(ctx context.Context, filter *model.PatientFilter, first *int, after *string) (*model.PatientConnection, error)
 	Workflow(ctx context.Context, name string) (*model.WorkflowStatus, error)
@@ -2156,8 +2109,6 @@ type QueryResolver interface {
 	SessionPublications(ctx context.Context, sessionID string) ([]model.SessionPublication, error)
 	SessionRun(ctx context.Context, id string) (*model.SessionRun, error)
 	SessionDiagnostics(ctx context.Context, sessionID string, runID *string) ([]model.SessionDiagnostic, error)
-	PatientTimeline(ctx context.Context, mrn string, fromTimestamp *time.Time, toTimestamp *time.Time, limit *int) (*model.PatientTimeline, error)
-	EventStatistics(ctx context.Context) (*model.EventStatistics, error)
 	ActiveEncounters(ctx context.Context, location *string, unit *string, class *string) ([]model.ActiveEncounter, error)
 	ActiveEncounter(ctx context.Context, id string) (*model.ActiveEncounter, error)
 	ActiveEncounterByPatient(ctx context.Context, mrn string) (*model.ActiveEncounter, error)
@@ -3987,70 +3938,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.EventClassificationRule.Priority(childComplexity), true
-
-	case "EventConnection.edges":
-		if e.complexity.EventConnection.Edges == nil {
-			break
-		}
-
-		return e.complexity.EventConnection.Edges(childComplexity), true
-	case "EventConnection.pageInfo":
-		if e.complexity.EventConnection.PageInfo == nil {
-			break
-		}
-
-		return e.complexity.EventConnection.PageInfo(childComplexity), true
-	case "EventConnection.totalCount":
-		if e.complexity.EventConnection.TotalCount == nil {
-			break
-		}
-
-		return e.complexity.EventConnection.TotalCount(childComplexity), true
-
-	case "EventEdge.cursor":
-		if e.complexity.EventEdge.Cursor == nil {
-			break
-		}
-
-		return e.complexity.EventEdge.Cursor(childComplexity), true
-	case "EventEdge.node":
-		if e.complexity.EventEdge.Node == nil {
-			break
-		}
-
-		return e.complexity.EventEdge.Node(childComplexity), true
-
-	case "EventStatistics.bySource":
-		if e.complexity.EventStatistics.BySource == nil {
-			break
-		}
-
-		return e.complexity.EventStatistics.BySource(childComplexity), true
-	case "EventStatistics.byType":
-		if e.complexity.EventStatistics.ByType == nil {
-			break
-		}
-
-		return e.complexity.EventStatistics.ByType(childComplexity), true
-	case "EventStatistics.totalEvents":
-		if e.complexity.EventStatistics.TotalEvents == nil {
-			break
-		}
-
-		return e.complexity.EventStatistics.TotalEvents(childComplexity), true
-
-	case "EventTypeCount.count":
-		if e.complexity.EventTypeCount.Count == nil {
-			break
-		}
-
-		return e.complexity.EventTypeCount.Count(childComplexity), true
-	case "EventTypeCount.eventType":
-		if e.complexity.EventTypeCount.EventType == nil {
-			break
-		}
-
-		return e.complexity.EventTypeCount.EventType(childComplexity), true
 
 	case "ExplainedWarning.code":
 		if e.complexity.ExplainedWarning.Code == nil {
@@ -8482,31 +8369,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.PatientEdge.Node(childComplexity), true
 
-	case "PatientTimeline.eventCount":
-		if e.complexity.PatientTimeline.EventCount == nil {
-			break
-		}
-
-		return e.complexity.PatientTimeline.EventCount(childComplexity), true
-	case "PatientTimeline.events":
-		if e.complexity.PatientTimeline.Events == nil {
-			break
-		}
-
-		return e.complexity.PatientTimeline.Events(childComplexity), true
-	case "PatientTimeline.lastUpdated":
-		if e.complexity.PatientTimeline.LastUpdated == nil {
-			break
-		}
-
-		return e.complexity.PatientTimeline.LastUpdated(childComplexity), true
-	case "PatientTimeline.mrn":
-		if e.complexity.PatientTimeline.MRN == nil {
-			break
-		}
-
-		return e.complexity.PatientTimeline.MRN(childComplexity), true
-
 	case "PendingAutoroute.alternates":
 		if e.complexity.PendingAutoroute.Alternates == nil {
 			break
@@ -9039,23 +8901,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.Event(childComplexity, args["id"].(string)), true
-	case "Query.eventStatistics":
-		if e.complexity.Query.EventStatistics == nil {
-			break
-		}
-
-		return e.complexity.Query.EventStatistics(childComplexity), true
-	case "Query.events":
-		if e.complexity.Query.Events == nil {
-			break
-		}
-
-		args, err := ec.field_Query_events_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Query.Events(childComplexity, args["filter"].(*model.EventFilter), args["first"].(*int), args["after"].(*string), args["orderBy"].(*model.EventOrderBy)), true
 	case "Query.explainWarnings":
 		if e.complexity.Query.ExplainWarnings == nil {
 			break
@@ -9389,17 +9234,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.Patient(childComplexity, args["mrn"].(string)), true
-	case "Query.patientTimeline":
-		if e.complexity.Query.PatientTimeline == nil {
-			break
-		}
-
-		args, err := ec.field_Query_patientTimeline_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Query.PatientTimeline(childComplexity, args["mrn"].(string), args["fromTimestamp"].(*time.Time), args["toTimestamp"].(*time.Time), args["limit"].(*int)), true
 	case "Query.patients":
 		if e.complexity.Query.Patients == nil {
 			break
@@ -10435,19 +10269,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.SessionWorkflowTransformTrace.Type(childComplexity), true
 
-	case "SourceCount.count":
-		if e.complexity.SourceCount.Count == nil {
-			break
-		}
-
-		return e.complexity.SourceCount.Count(childComplexity), true
-	case "SourceCount.source":
-		if e.complexity.SourceCount.Source == nil {
-			break
-		}
-
-		return e.complexity.SourceCount.Source(childComplexity), true
-
 	case "SourceProfile.createdAt":
 		if e.complexity.SourceProfile.CreatedAt == nil {
 			break
@@ -10773,43 +10594,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.TerminologyMappingTable.TargetSystem(childComplexity), true
-
-	case "TimelineEvent.eventType":
-		if e.complexity.TimelineEvent.EventType == nil {
-			break
-		}
-
-		return e.complexity.TimelineEvent.EventType(childComplexity), true
-	case "TimelineEvent.position":
-		if e.complexity.TimelineEvent.Position == nil {
-			break
-		}
-
-		return e.complexity.TimelineEvent.Position(childComplexity), true
-	case "TimelineEvent.source":
-		if e.complexity.TimelineEvent.Source == nil {
-			break
-		}
-
-		return e.complexity.TimelineEvent.Source(childComplexity), true
-	case "TimelineEvent.streamId":
-		if e.complexity.TimelineEvent.StreamID == nil {
-			break
-		}
-
-		return e.complexity.TimelineEvent.StreamID(childComplexity), true
-	case "TimelineEvent.summary":
-		if e.complexity.TimelineEvent.Summary == nil {
-			break
-		}
-
-		return e.complexity.TimelineEvent.Summary(childComplexity), true
-	case "TimelineEvent.timestamp":
-		if e.complexity.TimelineEvent.Timestamp == nil {
-			break
-		}
-
-		return e.complexity.TimelineEvent.Timestamp(childComplexity), true
 
 	case "ToleranceConfig.extraComponents":
 		if e.complexity.ToleranceConfig.ExtraComponents == nil {
@@ -11643,7 +11427,6 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputDryRunWorkflowInput,
 		ec.unmarshalInputEventClassificationRuleInput,
 		ec.unmarshalInputEventFilter,
-		ec.unmarshalInputEventOrderBy,
 		ec.unmarshalInputExplainWorkflowInput,
 		ec.unmarshalInputExportIntegrationBundleInput,
 		ec.unmarshalInputExtractEntitiesInput,
@@ -12861,32 +12644,6 @@ func (ec *executionContext) field_Query_event_args(ctx context.Context, rawArgs 
 	return args, nil
 }
 
-func (ec *executionContext) field_Query_events_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter", ec.unmarshalOEventFilter2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventFilter)
-	if err != nil {
-		return nil, err
-	}
-	args["filter"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "first", ec.unmarshalOInt2ᚖint)
-	if err != nil {
-		return nil, err
-	}
-	args["first"] = arg1
-	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "after", ec.unmarshalOString2ᚖstring)
-	if err != nil {
-		return nil, err
-	}
-	args["after"] = arg2
-	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "orderBy", ec.unmarshalOEventOrderBy2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventOrderBy)
-	if err != nil {
-		return nil, err
-	}
-	args["orderBy"] = arg3
-	return args, nil
-}
-
 func (ec *executionContext) field_Query_explainWarnings_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -13255,32 +13012,6 @@ func (ec *executionContext) field_Query_parsePreview_args(ctx context.Context, r
 		return nil, err
 	}
 	args["source"] = arg2
-	return args, nil
-}
-
-func (ec *executionContext) field_Query_patientTimeline_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "mrn", ec.unmarshalNID2string)
-	if err != nil {
-		return nil, err
-	}
-	args["mrn"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "fromTimestamp", ec.unmarshalODateTime2ᚖtimeᚐTime)
-	if err != nil {
-		return nil, err
-	}
-	args["fromTimestamp"] = arg1
-	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "toTimestamp", ec.unmarshalODateTime2ᚖtimeᚐTime)
-	if err != nil {
-		return nil, err
-	}
-	args["toTimestamp"] = arg2
-	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "limit", ec.unmarshalOInt2ᚖint)
-	if err != nil {
-		return nil, err
-	}
-	args["limit"] = arg3
 	return args, nil
 }
 
@@ -22708,324 +22439,6 @@ func (ec *executionContext) _EventClassificationRule_priority(ctx context.Contex
 func (ec *executionContext) fieldContext_EventClassificationRule_priority(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "EventClassificationRule",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventConnection_edges(ctx context.Context, field graphql.CollectedField, obj *model.EventConnection) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventConnection_edges,
-		func(ctx context.Context) (any, error) {
-			return obj.Edges, nil
-		},
-		nil,
-		ec.marshalNEventEdge2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventEdgeᚄ,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventConnection_edges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventConnection",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "cursor":
-				return ec.fieldContext_EventEdge_cursor(ctx, field)
-			case "node":
-				return ec.fieldContext_EventEdge_node(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type EventEdge", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventConnection_pageInfo(ctx context.Context, field graphql.CollectedField, obj *model.EventConnection) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventConnection_pageInfo,
-		func(ctx context.Context) (any, error) {
-			return obj.PageInfo, nil
-		},
-		nil,
-		ec.marshalNPageInfo2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐPageInfo,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventConnection_pageInfo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventConnection",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "hasNextPage":
-				return ec.fieldContext_PageInfo_hasNextPage(ctx, field)
-			case "hasPreviousPage":
-				return ec.fieldContext_PageInfo_hasPreviousPage(ctx, field)
-			case "startCursor":
-				return ec.fieldContext_PageInfo_startCursor(ctx, field)
-			case "endCursor":
-				return ec.fieldContext_PageInfo_endCursor(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type PageInfo", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventConnection_totalCount(ctx context.Context, field graphql.CollectedField, obj *model.EventConnection) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventConnection_totalCount,
-		func(ctx context.Context) (any, error) {
-			return obj.TotalCount, nil
-		},
-		nil,
-		ec.marshalNInt2int,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventConnection_totalCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventConnection",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.EventEdge) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventEdge_cursor,
-		func(ctx context.Context) (any, error) {
-			return obj.Cursor, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventEdge_cursor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventEdge",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventEdge_node(ctx context.Context, field graphql.CollectedField, obj *model.EventEdge) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventEdge_node,
-		func(ctx context.Context) (any, error) {
-			return obj.Node, nil
-		},
-		nil,
-		ec.marshalNEvent2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEvent,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventEdge_node(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventEdge",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("FieldContext.Child cannot be called on type INTERFACE")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventStatistics_totalEvents(ctx context.Context, field graphql.CollectedField, obj *model.EventStatistics) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventStatistics_totalEvents,
-		func(ctx context.Context) (any, error) {
-			return obj.TotalEvents, nil
-		},
-		nil,
-		ec.marshalNInt2int,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventStatistics_totalEvents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventStatistics",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventStatistics_byType(ctx context.Context, field graphql.CollectedField, obj *model.EventStatistics) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventStatistics_byType,
-		func(ctx context.Context) (any, error) {
-			return obj.ByType, nil
-		},
-		nil,
-		ec.marshalNEventTypeCount2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventTypeCountᚄ,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventStatistics_byType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventStatistics",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "eventType":
-				return ec.fieldContext_EventTypeCount_eventType(ctx, field)
-			case "count":
-				return ec.fieldContext_EventTypeCount_count(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type EventTypeCount", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventStatistics_bySource(ctx context.Context, field graphql.CollectedField, obj *model.EventStatistics) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventStatistics_bySource,
-		func(ctx context.Context) (any, error) {
-			return obj.BySource, nil
-		},
-		nil,
-		ec.marshalNSourceCount2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐSourceCountᚄ,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventStatistics_bySource(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventStatistics",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "source":
-				return ec.fieldContext_SourceCount_source(ctx, field)
-			case "count":
-				return ec.fieldContext_SourceCount_count(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type SourceCount", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventTypeCount_eventType(ctx context.Context, field graphql.CollectedField, obj *model.EventTypeCount) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventTypeCount_eventType,
-		func(ctx context.Context) (any, error) {
-			return obj.EventType, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventTypeCount_eventType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventTypeCount",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _EventTypeCount_count(ctx context.Context, field graphql.CollectedField, obj *model.EventTypeCount) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_EventTypeCount_count,
-		func(ctx context.Context) (any, error) {
-			return obj.Count, nil
-		},
-		nil,
-		ec.marshalNInt2int,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_EventTypeCount_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "EventTypeCount",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -46236,136 +45649,6 @@ func (ec *executionContext) fieldContext_PatientEdge_node(_ context.Context, fie
 	return fc, nil
 }
 
-func (ec *executionContext) _PatientTimeline_mrn(ctx context.Context, field graphql.CollectedField, obj *model.PatientTimeline) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_PatientTimeline_mrn,
-		func(ctx context.Context) (any, error) {
-			return obj.MRN, nil
-		},
-		nil,
-		ec.marshalNID2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_PatientTimeline_mrn(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "PatientTimeline",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type ID does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _PatientTimeline_events(ctx context.Context, field graphql.CollectedField, obj *model.PatientTimeline) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_PatientTimeline_events,
-		func(ctx context.Context) (any, error) {
-			return obj.Events, nil
-		},
-		nil,
-		ec.marshalNTimelineEvent2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐTimelineEventᚄ,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_PatientTimeline_events(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "PatientTimeline",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "position":
-				return ec.fieldContext_TimelineEvent_position(ctx, field)
-			case "timestamp":
-				return ec.fieldContext_TimelineEvent_timestamp(ctx, field)
-			case "eventType":
-				return ec.fieldContext_TimelineEvent_eventType(ctx, field)
-			case "summary":
-				return ec.fieldContext_TimelineEvent_summary(ctx, field)
-			case "streamId":
-				return ec.fieldContext_TimelineEvent_streamId(ctx, field)
-			case "source":
-				return ec.fieldContext_TimelineEvent_source(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type TimelineEvent", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _PatientTimeline_lastUpdated(ctx context.Context, field graphql.CollectedField, obj *model.PatientTimeline) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_PatientTimeline_lastUpdated,
-		func(ctx context.Context) (any, error) {
-			return obj.LastUpdated, nil
-		},
-		nil,
-		ec.marshalNDateTime2timeᚐTime,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_PatientTimeline_lastUpdated(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "PatientTimeline",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type DateTime does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _PatientTimeline_eventCount(ctx context.Context, field graphql.CollectedField, obj *model.PatientTimeline) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_PatientTimeline_eventCount,
-		func(ctx context.Context) (any, error) {
-			return obj.EventCount, nil
-		},
-		nil,
-		ec.marshalNInt2int,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_PatientTimeline_eventCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "PatientTimeline",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _PendingAutoroute_id(ctx context.Context, field graphql.CollectedField, obj *model.PendingAutoroute) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -48369,55 +47652,6 @@ func (ec *executionContext) fieldContext_Query_event(ctx context.Context, field 
 	return fc, nil
 }
 
-func (ec *executionContext) _Query_events(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_Query_events,
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Query().Events(ctx, fc.Args["filter"].(*model.EventFilter), fc.Args["first"].(*int), fc.Args["after"].(*string), fc.Args["orderBy"].(*model.EventOrderBy))
-		},
-		nil,
-		ec.marshalNEventConnection2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventConnection,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_Query_events(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Query",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "edges":
-				return ec.fieldContext_EventConnection_edges(ctx, field)
-			case "pageInfo":
-				return ec.fieldContext_EventConnection_pageInfo(ctx, field)
-			case "totalCount":
-				return ec.fieldContext_EventConnection_totalCount(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type EventConnection", field.Name)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Query_events_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Query_patient(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -49801,94 +49035,6 @@ func (ec *executionContext) fieldContext_Query_sessionDiagnostics(ctx context.Co
 	if fc.Args, err = ec.field_Query_sessionDiagnostics_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Query_patientTimeline(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_Query_patientTimeline,
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Query().PatientTimeline(ctx, fc.Args["mrn"].(string), fc.Args["fromTimestamp"].(*time.Time), fc.Args["toTimestamp"].(*time.Time), fc.Args["limit"].(*int))
-		},
-		nil,
-		ec.marshalOPatientTimeline2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐPatientTimeline,
-		true,
-		false,
-	)
-}
-
-func (ec *executionContext) fieldContext_Query_patientTimeline(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Query",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "mrn":
-				return ec.fieldContext_PatientTimeline_mrn(ctx, field)
-			case "events":
-				return ec.fieldContext_PatientTimeline_events(ctx, field)
-			case "lastUpdated":
-				return ec.fieldContext_PatientTimeline_lastUpdated(ctx, field)
-			case "eventCount":
-				return ec.fieldContext_PatientTimeline_eventCount(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type PatientTimeline", field.Name)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Query_patientTimeline_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Query_eventStatistics(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_Query_eventStatistics,
-		func(ctx context.Context) (any, error) {
-			return ec.resolvers.Query().EventStatistics(ctx)
-		},
-		nil,
-		ec.marshalNEventStatistics2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventStatistics,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_Query_eventStatistics(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Query",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "totalEvents":
-				return ec.fieldContext_EventStatistics_totalEvents(ctx, field)
-			case "byType":
-				return ec.fieldContext_EventStatistics_byType(ctx, field)
-			case "bySource":
-				return ec.fieldContext_EventStatistics_bySource(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type EventStatistics", field.Name)
-		},
 	}
 	return fc, nil
 }
@@ -56678,64 +55824,6 @@ func (ec *executionContext) fieldContext_SessionWorkflowTransformTrace_status(_ 
 	return fc, nil
 }
 
-func (ec *executionContext) _SourceCount_source(ctx context.Context, field graphql.CollectedField, obj *model.SourceCount) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_SourceCount_source,
-		func(ctx context.Context) (any, error) {
-			return obj.Source, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_SourceCount_source(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "SourceCount",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _SourceCount_count(ctx context.Context, field graphql.CollectedField, obj *model.SourceCount) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_SourceCount_count,
-		func(ctx context.Context) (any, error) {
-			return obj.Count, nil
-		},
-		nil,
-		ec.marshalNInt2int,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_SourceCount_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "SourceCount",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _SourceProfile_id(ctx context.Context, field graphql.CollectedField, obj *model.SourceProfile) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -58368,180 +57456,6 @@ func (ec *executionContext) fieldContext_TerminologyMappingTable_entries(_ conte
 				return ec.fieldContext_TerminologyMappingEntry_display(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type TerminologyMappingEntry", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _TimelineEvent_position(ctx context.Context, field graphql.CollectedField, obj *model.TimelineEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_TimelineEvent_position,
-		func(ctx context.Context) (any, error) {
-			return obj.Position, nil
-		},
-		nil,
-		ec.marshalNInt2int,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_TimelineEvent_position(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "TimelineEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _TimelineEvent_timestamp(ctx context.Context, field graphql.CollectedField, obj *model.TimelineEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_TimelineEvent_timestamp,
-		func(ctx context.Context) (any, error) {
-			return obj.Timestamp, nil
-		},
-		nil,
-		ec.marshalNDateTime2timeᚐTime,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_TimelineEvent_timestamp(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "TimelineEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type DateTime does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _TimelineEvent_eventType(ctx context.Context, field graphql.CollectedField, obj *model.TimelineEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_TimelineEvent_eventType,
-		func(ctx context.Context) (any, error) {
-			return obj.EventType, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_TimelineEvent_eventType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "TimelineEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _TimelineEvent_summary(ctx context.Context, field graphql.CollectedField, obj *model.TimelineEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_TimelineEvent_summary,
-		func(ctx context.Context) (any, error) {
-			return obj.Summary, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_TimelineEvent_summary(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "TimelineEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _TimelineEvent_streamId(ctx context.Context, field graphql.CollectedField, obj *model.TimelineEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_TimelineEvent_streamId,
-		func(ctx context.Context) (any, error) {
-			return obj.StreamID, nil
-		},
-		nil,
-		ec.marshalNString2string,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_TimelineEvent_streamId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "TimelineEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _TimelineEvent_source(ctx context.Context, field graphql.CollectedField, obj *model.TimelineEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_TimelineEvent_source,
-		func(ctx context.Context) (any, error) {
-			return obj.Source, nil
-		},
-		nil,
-		ec.marshalOString2ᚖstring,
-		true,
-		false,
-	)
-}
-
-func (ec *executionContext) fieldContext_TimelineEvent_source(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "TimelineEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -65018,40 +63932,6 @@ func (ec *executionContext) unmarshalInputEventFilter(ctx context.Context, obj a
 	return it, nil
 }
 
-func (ec *executionContext) unmarshalInputEventOrderBy(ctx context.Context, obj any) (model.EventOrderBy, error) {
-	var it model.EventOrderBy
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"field", "direction"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "field":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("field"))
-			data, err := ec.unmarshalNEventOrderField2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventOrderField(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Field = data
-		case "direction":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("direction"))
-			data, err := ec.unmarshalNOrderDirection2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐOrderDirection(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Direction = data
-		}
-	}
-
-	return it, nil
-}
-
 func (ec *executionContext) unmarshalInputExplainWorkflowInput(ctx context.Context, obj any) (model.ExplainWorkflowInput, error) {
 	var it model.ExplainWorkflowInput
 	asMap := map[string]any{}
@@ -71245,192 +70125,6 @@ func (ec *executionContext) _EventClassificationRule(ctx context.Context, sel as
 			}
 		case "priority":
 			out.Values[i] = ec._EventClassificationRule_priority(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var eventConnectionImplementors = []string{"EventConnection"}
-
-func (ec *executionContext) _EventConnection(ctx context.Context, sel ast.SelectionSet, obj *model.EventConnection) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, eventConnectionImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("EventConnection")
-		case "edges":
-			out.Values[i] = ec._EventConnection_edges(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "pageInfo":
-			out.Values[i] = ec._EventConnection_pageInfo(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "totalCount":
-			out.Values[i] = ec._EventConnection_totalCount(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var eventEdgeImplementors = []string{"EventEdge"}
-
-func (ec *executionContext) _EventEdge(ctx context.Context, sel ast.SelectionSet, obj *model.EventEdge) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, eventEdgeImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("EventEdge")
-		case "cursor":
-			out.Values[i] = ec._EventEdge_cursor(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "node":
-			out.Values[i] = ec._EventEdge_node(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var eventStatisticsImplementors = []string{"EventStatistics"}
-
-func (ec *executionContext) _EventStatistics(ctx context.Context, sel ast.SelectionSet, obj *model.EventStatistics) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, eventStatisticsImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("EventStatistics")
-		case "totalEvents":
-			out.Values[i] = ec._EventStatistics_totalEvents(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "byType":
-			out.Values[i] = ec._EventStatistics_byType(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "bySource":
-			out.Values[i] = ec._EventStatistics_bySource(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var eventTypeCountImplementors = []string{"EventTypeCount"}
-
-func (ec *executionContext) _EventTypeCount(ctx context.Context, sel ast.SelectionSet, obj *model.EventTypeCount) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, eventTypeCountImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("EventTypeCount")
-		case "eventType":
-			out.Values[i] = ec._EventTypeCount_eventType(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "count":
-			out.Values[i] = ec._EventTypeCount_count(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -77672,60 +76366,6 @@ func (ec *executionContext) _PatientEdge(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
-var patientTimelineImplementors = []string{"PatientTimeline"}
-
-func (ec *executionContext) _PatientTimeline(ctx context.Context, sel ast.SelectionSet, obj *model.PatientTimeline) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, patientTimelineImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("PatientTimeline")
-		case "mrn":
-			out.Values[i] = ec._PatientTimeline_mrn(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "events":
-			out.Values[i] = ec._PatientTimeline_events(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "lastUpdated":
-			out.Values[i] = ec._PatientTimeline_lastUpdated(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "eventCount":
-			out.Values[i] = ec._PatientTimeline_eventCount(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
 var pendingAutorouteImplementors = []string{"PendingAutoroute"}
 
 func (ec *executionContext) _PendingAutoroute(ctx context.Context, sel ast.SelectionSet, obj *model.PendingAutoroute) graphql.Marshaler {
@@ -78352,28 +76992,6 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
-		case "events":
-			field := field
-
-			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
-				defer func() {
-					if r := recover(); r != nil {
-						ec.Error(ctx, ec.Recover(ctx, r))
-					}
-				}()
-				res = ec._Query_events(ctx, field)
-				if res == graphql.Null {
-					atomic.AddUint32(&fs.Invalids, 1)
-				}
-				return res
-			}
-
-			rrm := func(ctx context.Context) graphql.Marshaler {
-				return ec.OperationContext.RootResolverMiddleware(ctx,
-					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-			}
-
-			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "patient":
 			field := field
 
@@ -78847,47 +77465,6 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_sessionDiagnostics(ctx, field)
-				if res == graphql.Null {
-					atomic.AddUint32(&fs.Invalids, 1)
-				}
-				return res
-			}
-
-			rrm := func(ctx context.Context) graphql.Marshaler {
-				return ec.OperationContext.RootResolverMiddleware(ctx,
-					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-			}
-
-			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
-		case "patientTimeline":
-			field := field
-
-			innerFunc := func(ctx context.Context, _ *graphql.FieldSet) (res graphql.Marshaler) {
-				defer func() {
-					if r := recover(); r != nil {
-						ec.Error(ctx, ec.Recover(ctx, r))
-					}
-				}()
-				res = ec._Query_patientTimeline(ctx, field)
-				return res
-			}
-
-			rrm := func(ctx context.Context) graphql.Marshaler {
-				return ec.OperationContext.RootResolverMiddleware(ctx,
-					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-			}
-
-			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
-		case "eventStatistics":
-			field := field
-
-			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
-				defer func() {
-					if r := recover(); r != nil {
-						ec.Error(ctx, ec.Recover(ctx, r))
-					}
-				}()
-				res = ec._Query_eventStatistics(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -81066,50 +79643,6 @@ func (ec *executionContext) _SessionWorkflowTransformTrace(ctx context.Context, 
 	return out
 }
 
-var sourceCountImplementors = []string{"SourceCount"}
-
-func (ec *executionContext) _SourceCount(ctx context.Context, sel ast.SelectionSet, obj *model.SourceCount) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, sourceCountImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("SourceCount")
-		case "source":
-			out.Values[i] = ec._SourceCount_source(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "count":
-			out.Values[i] = ec._SourceCount_count(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
 var sourceProfileImplementors = []string{"SourceProfile"}
 
 func (ec *executionContext) _SourceProfile(ctx context.Context, sel ast.SelectionSet, obj *model.SourceProfile) graphql.Marshaler {
@@ -81558,67 +80091,6 @@ func (ec *executionContext) _TerminologyMappingTable(ctx context.Context, sel as
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var timelineEventImplementors = []string{"TimelineEvent"}
-
-func (ec *executionContext) _TimelineEvent(ctx context.Context, sel ast.SelectionSet, obj *model.TimelineEvent) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, timelineEventImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("TimelineEvent")
-		case "position":
-			out.Values[i] = ec._TimelineEvent_position(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "timestamp":
-			out.Values[i] = ec._TimelineEvent_timestamp(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "eventType":
-			out.Values[i] = ec._TimelineEvent_eventType(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "summary":
-			out.Values[i] = ec._TimelineEvent_summary(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "streamId":
-			out.Values[i] = ec._TimelineEvent_streamId(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "source":
-			out.Values[i] = ec._TimelineEvent_source(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -84823,92 +83295,6 @@ func (ec *executionContext) unmarshalNEventClassificationRuleInput2gitlabᚗflex
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNEventConnection2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventConnection(ctx context.Context, sel ast.SelectionSet, v model.EventConnection) graphql.Marshaler {
-	return ec._EventConnection(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNEventConnection2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventConnection(ctx context.Context, sel ast.SelectionSet, v *model.EventConnection) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._EventConnection(ctx, sel, v)
-}
-
-func (ec *executionContext) marshalNEventEdge2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventEdge(ctx context.Context, sel ast.SelectionSet, v model.EventEdge) graphql.Marshaler {
-	return ec._EventEdge(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNEventEdge2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []model.EventEdge) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNEventEdge2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventEdge(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
-func (ec *executionContext) unmarshalNEventOrderField2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventOrderField(ctx context.Context, v any) (model.EventOrderField, error) {
-	var res model.EventOrderField
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNEventOrderField2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventOrderField(ctx context.Context, sel ast.SelectionSet, v model.EventOrderField) graphql.Marshaler {
-	return v
-}
-
-func (ec *executionContext) marshalNEventStatistics2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventStatistics(ctx context.Context, sel ast.SelectionSet, v model.EventStatistics) graphql.Marshaler {
-	return ec._EventStatistics(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNEventStatistics2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventStatistics(ctx context.Context, sel ast.SelectionSet, v *model.EventStatistics) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._EventStatistics(ctx, sel, v)
-}
-
 func (ec *executionContext) unmarshalNEventType2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventType(ctx context.Context, v any) (model.EventType, error) {
 	var res model.EventType
 	err := res.UnmarshalGQL(v)
@@ -84917,54 +83303,6 @@ func (ec *executionContext) unmarshalNEventType2gitlabᚗflexinferᚗaiᚋlibs�
 
 func (ec *executionContext) marshalNEventType2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventType(ctx context.Context, sel ast.SelectionSet, v model.EventType) graphql.Marshaler {
 	return v
-}
-
-func (ec *executionContext) marshalNEventTypeCount2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventTypeCount(ctx context.Context, sel ast.SelectionSet, v model.EventTypeCount) graphql.Marshaler {
-	return ec._EventTypeCount(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNEventTypeCount2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventTypeCountᚄ(ctx context.Context, sel ast.SelectionSet, v []model.EventTypeCount) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNEventTypeCount2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventTypeCount(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
 }
 
 func (ec *executionContext) unmarshalNExplainWorkflowInput2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐExplainWorkflowInput(ctx context.Context, v any) (model.ExplainWorkflowInput, error) {
@@ -87508,16 +85846,6 @@ func (ec *executionContext) unmarshalNOperatorStatisticsWindow2gitlabᚗflexinfe
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) unmarshalNOrderDirection2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐOrderDirection(ctx context.Context, v any) (model.OrderDirection, error) {
-	var res model.OrderDirection
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNOrderDirection2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐOrderDirection(ctx context.Context, sel ast.SelectionSet, v model.OrderDirection) graphql.Marshaler {
-	return v
-}
-
 func (ec *executionContext) marshalNPageInfo2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐPageInfo(ctx context.Context, sel ast.SelectionSet, v model.PageInfo) graphql.Marshaler {
 	return ec._PageInfo(ctx, sel, &v)
 }
@@ -88677,54 +87005,6 @@ func (ec *executionContext) unmarshalNSimulateSessionWorkflowInput2gitlabᚗflex
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNSourceCount2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐSourceCount(ctx context.Context, sel ast.SelectionSet, v model.SourceCount) graphql.Marshaler {
-	return ec._SourceCount(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNSourceCount2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐSourceCountᚄ(ctx context.Context, sel ast.SelectionSet, v []model.SourceCount) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNSourceCount2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐSourceCount(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
 func (ec *executionContext) unmarshalNSourceFormat2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐSourceFormat(ctx context.Context, v any) (model.SourceFormat, error) {
 	var res model.SourceFormat
 	err := res.UnmarshalGQL(v)
@@ -89078,54 +87358,6 @@ func (ec *executionContext) marshalNTerminologyMappingTable2ᚕgitlabᚗflexinfe
 func (ec *executionContext) unmarshalNTerminologyMappingTableInput2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐTerminologyMappingTableInput(ctx context.Context, v any) (model.TerminologyMappingTableInput, error) {
 	res, err := ec.unmarshalInputTerminologyMappingTableInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNTimelineEvent2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐTimelineEvent(ctx context.Context, sel ast.SelectionSet, v model.TimelineEvent) graphql.Marshaler {
-	return ec._TimelineEvent(ctx, sel, &v)
-}
-
-func (ec *executionContext) marshalNTimelineEvent2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐTimelineEventᚄ(ctx context.Context, sel ast.SelectionSet, v []model.TimelineEvent) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNTimelineEvent2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐTimelineEvent(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
 }
 
 func (ec *executionContext) marshalNTraceSpan2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐTraceSpanModel(ctx context.Context, sel ast.SelectionSet, v model.TraceSpanModel) graphql.Marshaler {
@@ -90265,14 +88497,6 @@ func (ec *executionContext) unmarshalOEventFilter2ᚖgitlabᚗflexinferᚗaiᚋl
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) unmarshalOEventOrderBy2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventOrderBy(ctx context.Context, v any) (*model.EventOrderBy, error) {
-	if v == nil {
-		return nil, nil
-	}
-	res, err := ec.unmarshalInputEventOrderBy(ctx, v)
-	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
 func (ec *executionContext) unmarshalOEventType2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventTypeᚄ(ctx context.Context, v any) ([]model.EventType, error) {
 	if v == nil {
 		return nil, nil
@@ -90713,13 +88937,6 @@ func (ec *executionContext) unmarshalOPatientFilter2ᚖgitlabᚗflexinferᚗai�
 	}
 	res, err := ec.unmarshalInputPatientFilter(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalOPatientTimeline2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐPatientTimeline(ctx context.Context, sel ast.SelectionSet, v *model.PatientTimeline) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	return ec._PatientTimeline(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOPendingAutoroute2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐPendingAutoroute(ctx context.Context, sel ast.SelectionSet, v *model.PendingAutoroute) graphql.Marshaler {

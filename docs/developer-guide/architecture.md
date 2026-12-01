@@ -206,8 +206,8 @@ Query and mutation interface:
 
 ```graphql
 type Query {
-    events(filter: EventFilter): [Event!]!
-    projection(name: String!): Projection
+    event(id: ID!): Event
+    operatorCanonicalEvents(filter: OperatorCanonicalEventFilter): OperatorCanonicalEventConnection!
 }
 
 type Mutation {

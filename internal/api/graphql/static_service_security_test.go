@@ -43,12 +43,12 @@ func TestServiceBearerCannotInheritTrustedNetworkRoles(t *testing.T) {
 		wantForbidden   bool
 		wantUnavailable bool
 	}{
-		{"narrow service denied clinical reads", `query { events(first: 1) { edges { node { id } } } }`, []string{"Bearer " + serviceToken}, 200, true, false},
+		{"narrow service denied clinical reads", `query { patients(first: 1) { edges { node { mrn } } } }`, []string{"Bearer " + serviceToken}, 200, true, false},
 		{"narrow service denied session writes", `mutation { createIntegrationSession(input: {name: "blocked"}) { id } }`, []string{"Bearer " + serviceToken}, 200, true, false},
 		{"operator read reaches its service", `query { operatorCircuits { __typename } }`, []string{"Bearer " + serviceToken}, 200, false, true},
 		{"preview reaches its service", `mutation { previewIntegrationMessage(input: {integrationId: "synthetic", data: "synthetic", correlationId: "test", reason: "test"}) { __typename } }`, []string{"Bearer " + serviceToken}, 200, false, true},
-		{"legacy bearer retained", `query { events(first: 1) { edges { node { id } } } }`, []string{"Bearer " + testBearerToken}, 200, false, false},
-		{"headerless network retained", `query { events(first: 1) { edges { node { id } } } }`, nil, 200, false, false},
+		{"legacy bearer retained", `query { patients(first: 1) { edges { node { mrn } } } }`, []string{"Bearer " + testBearerToken}, 200, false, false},
+		{"headerless network retained", `query { patients(first: 1) { edges { node { mrn } } } }`, nil, 200, false, false},
 		{"wrong credential not rescued", `query { health { status } }`, []string{"Bearer wrong"}, 401, false, false},
 		{"empty credential not rescued", `query { health { status } }`, []string{""}, 401, false, false},
 		{"ambiguous credentials rejected", `query { health { status } }`, []string{"Bearer " + serviceToken, "Bearer " + testBearerToken}, 401, false, false},

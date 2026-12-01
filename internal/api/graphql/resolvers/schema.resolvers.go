@@ -1950,15 +1950,6 @@ func (r *queryResolver) Event(ctx context.Context, id string) (model.Event, erro
 	return r.Store.GetEvent(ctx, id)
 }
 
-// Events is the resolver for the events field.
-func (r *queryResolver) Events(ctx context.Context, filter *model.EventFilter, first *int, after *string, orderBy *model.EventOrderBy) (*model.EventConnection, error) {
-	limit := 100
-	if first != nil {
-		limit = *first
-	}
-	return r.Store.QueryEvents(ctx, filter, limit, after, orderBy)
-}
-
 // Patient is the resolver for the patient field.
 func (r *queryResolver) Patient(ctx context.Context, mrn string) (*model.Patient, error) {
 	return r.Store.GetPatient(ctx, mrn)
@@ -2458,20 +2449,6 @@ func (r *queryResolver) SessionDiagnostics(ctx context.Context, sessionID string
 		return nil, ErrLegacyExecutionUnavailable
 	}
 	return r.integrationSessions.listDiagnostics(sessionID, runID)
-}
-
-// PatientTimeline is the resolver for the patientTimeline field.
-func (r *queryResolver) PatientTimeline(ctx context.Context, mrn string, fromTimestamp *time.Time, toTimestamp *time.Time, limit *int) (*model.PatientTimeline, error) {
-	limitVal := 0
-	if limit != nil {
-		limitVal = *limit
-	}
-	return r.Projections.GetPatientTimeline(mrn, fromTimestamp, toTimestamp, limitVal)
-}
-
-// EventStatistics is the resolver for the eventStatistics field.
-func (r *queryResolver) EventStatistics(ctx context.Context) (*model.EventStatistics, error) {
-	return r.Projections.GetEventStatistics()
 }
 
 // ActiveEncounters is the resolver for the activeEncounters field.
