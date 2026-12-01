@@ -5151,7 +5151,9 @@ func runServe(args []string) error {
 		resolverOpts = append(resolverOpts, resolvers.WithConnectionCatalog(connectionService))
 		connectionCatalogConfigured = true
 		if lifecycleCatalog != nil {
-			definitionAuthoring.bind(connectionService, engineRuntime)
+			if err := definitionAuthoring.bind(connectionService, engineRuntime); err != nil {
+				return err
+			}
 			registryProof, err := authoring.NewRegistry(securePreviewRuntime.tenantID, securePreviewRuntime.composition.registry)
 			if err != nil {
 				return fmt.Errorf("configure definition authoring registry: %w", err)
