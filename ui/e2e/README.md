@@ -68,6 +68,30 @@ when they run after it.
 `E2-1`…`E2-4` (lane E-2, Verification) read the fixture's admissions
 (every `E2E-FIXTURE-00n`) and count the accepted receipts.
 
+## E1-1's mount replica (`mount-replica.ts`)
+
+STATIC validation contacts nothing: it passes only when a replica with a
+fresh heartbeat mounts the exact source digest the draft names. E1-1 first
+records STATIC against nothing mounted (`SOURCE_NOT_MOUNTED`, the draft stays
+`draft`: the negative control), then starts one more `fi-fhir serve` on
+:18097 that mounts the compiled MLLP revision of check 7 (its `revisionJson`,
+byte for byte, as `FI_FHIR_MLLP_SOURCE_CONFIG_PATH`) for the definition being
+authored, with the fixture's database environment. The check waits until the
+bundle API reports a fresh MLLP observation with that digest whose replica id
+ends in the child's pid, so the row is that process's own heartbeat and not a
+seeded one. STATIC then records `SOURCE_MOUNTED` and the draft becomes
+`validated`; SKIP is recorded once on the validated revision (its only UI
+coverage) and STATIC once more, so approval rests on the mounted evidence. The
+process is stopped in a `finally`; its log is `logs/api-e1-mount.log`, inside
+`run.sh`'s panic scan.
+
+It runs inside E1-1, after checks 8, 9 and 10, so the bundle API still mounts
+no adapter and check 10 still sees "not mounted here". `run.sh` passes it
+`E2E_API_BIN`, `E2E_REGISTRY_PATH`, `E2E_BUNDLE_DATABASE` and `E2E_PG_*`.
+Its observation rows stay fresh for about three minutes after it stops; the
+only later check that reads the fleet, `E0-6`, asserts at least three replicas
+with this one first and fresh, which a fourth replica does not change.
+
 ## Lane checks
 
 Each lane prefixes its check ids with the lane (`E0-1.`) and adds one line to

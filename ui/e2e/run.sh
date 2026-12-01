@@ -276,7 +276,14 @@ for stack in "${STACKS[@]}"; do
 done
 
 # --- Playwright ---------------------------------------------------------------
+# Besides the stack URLs, the operator-bundle checks get the bundle database
+# (E3-2 reads an export row with psql) and what E1-1 needs to start its own
+# short-lived `fi-fhir serve` on :18097 that mounts the MLLP revision it
+# compiled (e2e/mount-replica.ts): the binary, the registry and the PostgreSQL
+# settings. That process logs to logs/api-e1-mount.log, inside the panic scan
+# below.
 cd "$UI_DIR"
+export E2E_API_BIN E2E_REGISTRY_PATH E2E_PG_HOST E2E_PG_PORT E2E_PG_USER E2E_PG_PASSWORD
 set +e
 E2E_RESULTS_DIR=$E2E_RESULTS_DIR \
 E2E_BUNDLE_URL=http://127.0.0.1:3000 \
@@ -284,6 +291,7 @@ E2E_NO_OPERATOR_URL=http://127.0.0.1:3001 \
 E2E_SESSIONS_OFF_URL=http://127.0.0.1:3002 \
 E2E_PREVIEW_ONLY_URL=http://127.0.0.1:3003 \
 E2E_BUNDLE_DATABASE_URL="postgres://$E2E_PG_USER@$E2E_PG_HOST:$E2E_PG_PORT/fi_fhir_e2e_bundle?sslmode=disable" \
+E2E_BUNDLE_DATABASE=fi_fhir_e2e_bundle \
   npx --no-install playwright test "$@"
 playwright_status=$?
 set -e
