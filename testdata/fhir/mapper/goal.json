@@ -9,7 +9,7 @@
   "achievementStatus": {
     "coding": [
       {
-        "system": "http://hl7.org/fhir/goal-achievement",
+        "system": "http://terminology.hl7.org/CodeSystem/goal-achievement",
         "code": "in-progress",
         "display": "In Progress"
       }

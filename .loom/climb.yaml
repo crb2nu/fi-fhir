@@ -1,5 +1,6 @@
 # .loom/climb.yaml — libs/fi-fhir (Climbs, .loom/208 §5)
 version: 1
+tier: 1
 problem:
   text: >-
     Healthcare integration engines are closed, expensive and hard to observe. fi-fhir is an open,
@@ -22,12 +23,15 @@ summit:
     target: 0.95
     direction: up
     unit: ratio
+  # The operator's kpi_snapshots key has no per-repo map, so the kpi kind
+  # read "no readings in the window" (loom-core .loom/209 A2.9). The walk
+  # kind reads fi-fhir's own press entries: enqueue to merge, p50, in hours.
   - id: lead-time
-    label: Slice-to-merge p50 on the Mills lane
-    metric: { kind: kpi, key: slice_to_merge_p50_seconds, repo: libs/fi-fhir }
-    target: 7200
+    label: Enqueue-to-merge p50 (press entries)
+    metric: { kind: walk, expr: lead_time_p50_hours }
+    target: 2
     direction: down
-    unit: seconds
+    unit: hours
   # Production fi-fhir-api only: the public demo runs with metrics disabled.
   # Every non-idle dispatch cycle (retried, failed, rejected, error) is in the
   # denominator, so a retry that later succeeds still costs ratio. A window with
@@ -53,4 +57,3 @@ constraints:
   - .loom/20-product-spec-integration-engine-ide-completion.md#non-goals
 route: ROADMAP.md
 camps: { tags: 'v*' }
-tier: 1

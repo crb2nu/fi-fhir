@@ -121,6 +121,7 @@ var rootFieldRoles = map[ast.Operation]map[string][]string{
 		"integrationDefinitions":       operatorRead,
 		"integrationDefinition":        operatorRead,
 		"integrationRegistryArtifacts": operatorRead,
+		"integrationRegistryOmissions": operatorRead,
 
 		// Health and preview. health stays in the compatibility bucket on
 		// purpose: the low-privilege path to it is the untouched

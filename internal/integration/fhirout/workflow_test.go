@@ -43,7 +43,7 @@ func TestWorkflowTransactionReferencesAndSelection(t *testing.T) {
 					refs := resourceReferences(body)
 					want := bundle.Entry[0].FullURL
 					if selected == "Encounter" {
-						want = ConditionalReference("Patient", fhir.Identifier{System: "urn:oid:1.2.3", Value: admit.Patient.MRN})
+						want = ConditionalReference("Patient", fhir.Identifier{System: "urn:oid:2.16.840.1.113883.19.5", Value: admit.Patient.MRN})
 					}
 					if len(refs) != 1 || refs[0] != want {
 						t.Fatalf("refs = %v, want %s", refs, want)

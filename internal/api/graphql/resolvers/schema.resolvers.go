@@ -3483,6 +3483,11 @@ func (r *queryResolver) IntegrationRegistryArtifacts(ctx context.Context) ([]mod
 	return r.integrationRegistryArtifacts(ctx)
 }
 
+// IntegrationRegistryOmissions is the resolver for the integrationRegistryOmissions field.
+func (r *queryResolver) IntegrationRegistryOmissions(ctx context.Context) ([]model.IntegrationRegistryOmission, error) {
+	return r.integrationRegistryOmissions(ctx)
+}
+
 // ConnectionCaptures is the resolver for the connectionCaptures field.
 func (r *queryResolver) ConnectionCaptures(ctx context.Context, sessionID string) ([]model.ConnectionCapture, error) {
 	return r.connectionCaptures(ctx, sessionID)

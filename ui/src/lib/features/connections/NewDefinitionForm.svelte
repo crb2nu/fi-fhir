@@ -24,7 +24,8 @@
     type ConnectionChoice,
     type DefinitionDetail,
     type DefinitionProblem,
-    type RegistryArtifact
+    type RegistryArtifact,
+    type RegistryOmission
   } from './definitionsApi';
   import { describeDefinitionFailure } from './definitionsErrors';
   import { blocking, compiled, deriveBindings, newDraftForm, toDraftInput, type DraftForm } from './definitionDraft';
@@ -44,6 +45,7 @@
   let sources = $state<ConnectionChoice[]>([]);
   let destinations = $state<ConnectionChoice[]>([]);
   let artifacts = $state<RegistryArtifact[]>([]);
+  let omissions = $state<RegistryOmission[]>([]);
   let maxAge = $state<number | null>(null);
   let loading = $state(true);
   let loadError = $state<string | null>(null);
@@ -71,7 +73,7 @@
 
   onMount(async () => {
     try {
-      const [sourceList, destinationList, artifactList, defaultMaxAge] = await Promise.all([
+      const [sourceList, destinationList, registry, defaultMaxAge] = await Promise.all([
         fetchConnectionChoices('SOURCE'),
         fetchConnectionChoices('DESTINATION'),
         fetchRegistryArtifacts(),
@@ -79,7 +81,8 @@
       ]);
       sources = sourceList;
       destinations = destinationList;
-      artifacts = artifactList;
+      artifacts = registry.artifacts;
+      omissions = registry.omissions;
       maxAge = defaultMaxAge;
       form.policy.validationMaxAgeSeconds = defaultMaxAge ?? 300;
       baseline = canonicalJson(form);
@@ -219,6 +222,18 @@
             data-testid="definition-new-artifacts"
           />
         </Field>
+        {#if omissions.length > 0}
+          <details class="note" data-testid="definition-new-omissions">
+            <summary>
+              {omissions.length} registry {omissions.length === 1 ? 'entry' : 'entries'} could not be resolved
+            </summary>
+            <ul class="omissions">
+              {#each omissions as omission (omission.integrationId)}
+                <li>{omission.integrationId} · {omission.reason}</li>
+              {/each}
+            </ul>
+          </details>
+        {/if}
         {#if artifact}
           <p class="note mono">
             profile {artifact.profile.artifactId} r{artifact.profile.revisionId} · {shortHash(artifact.profile.digest)}<br />
@@ -474,6 +489,12 @@
   }
 
   .note.mono {
+    font-family: var(--font-mono);
+  }
+
+  .omissions {
+    margin: var(--space-1) 0 0;
+    padding-left: 1.25em;
     font-family: var(--font-mono);
   }
 

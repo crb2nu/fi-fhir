@@ -759,6 +759,7 @@ func (p *Parser) parseORU_R01(msg *Message) (*events.LabResultEvent, error) {
 		Result:           observations[0].Result,
 		Results:          observations,
 		IsCritical:       isCritical,
+		ReportedAt:       p.extractLabReportTime(msg),
 	}, nil
 }
 
