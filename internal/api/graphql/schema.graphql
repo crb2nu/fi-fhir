@@ -57,17 +57,6 @@ enum SourceFormat {
   CDA
 }
 
-enum EventOrderField {
-  TIMESTAMP
-  TYPE
-  SOURCE
-}
-
-enum OrderDirection {
-  ASC
-  DESC
-}
-
 # =============================================================================
 # Core Types
 # =============================================================================
@@ -312,17 +301,6 @@ type PageInfo {
   endCursor: String
 }
 
-type EventEdge {
-  cursor: String!
-  node: Event!
-}
-
-type EventConnection {
-  edges: [EventEdge!]!
-  pageInfo: PageInfo!
-  totalCount: Int!
-}
-
 type PatientEdge {
   cursor: String!
   node: Patient!
@@ -345,11 +323,6 @@ input EventFilter {
   fromTimestamp: DateTime
   toTimestamp: DateTime
   correlationId: String
-}
-
-input EventOrderBy {
-  field: EventOrderField!
-  direction: OrderDirection!
 }
 
 input PatientFilter {
@@ -519,14 +492,6 @@ type ParseResult {
 type Query {
   # Get a single event by ID
   event(id: ID!): Event
-
-  # Query events with filters
-  events(
-    filter: EventFilter
-    first: Int = 100
-    after: String
-    orderBy: EventOrderBy
-  ): EventConnection! @deprecated(reason: "Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries.")
 
   # Get patient by MRN
   patient(mrn: ID!): Patient
@@ -1244,42 +1209,6 @@ extend type Subscription {
 # Event Sourcing / Projection Types
 # =============================================================================
 
-# Timeline event in a patient's history
-type TimelineEvent {
-  position: Int!
-  timestamp: DateTime!
-  eventType: String!
-  summary: String!
-  streamId: String!
-  source: String
-}
-
-# Patient timeline projection (chronological event history)
-type PatientTimeline {
-  mrn: ID!
-  events: [TimelineEvent!]!
-  lastUpdated: DateTime!
-  eventCount: Int!
-}
-
-# Event count by category
-type EventTypeCount {
-  eventType: String!
-  count: Int!
-}
-
-type SourceCount {
-  source: String!
-  count: Int!
-}
-
-# Event statistics projection (aggregate counts)
-type EventStatistics {
-  totalEvents: Int!
-  byType: [EventTypeCount!]!
-  bySource: [SourceCount!]!
-}
-
 # Active encounter (currently admitted patient)
 type ActiveEncounter {
   id: ID!
@@ -1306,17 +1235,6 @@ type ProjectionStatus {
 
 # Extend Query with projection queries
 extend type Query {
-  # Get a patient's event timeline
-  patientTimeline(
-    mrn: ID!
-    fromTimestamp: DateTime
-    toTimestamp: DateTime
-    limit: Int = 100
-  ): PatientTimeline @deprecated(reason: "Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries.")
-
-  # Get event statistics
-  eventStatistics: EventStatistics! @deprecated(reason: "Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries.")
-
   # Get active encounters (current census)
   activeEncounters(
     location: String
@@ -2825,8 +2743,7 @@ extend type Mutation {
 # delivery attempts from columns. Same role, tenant scope and payload rule as
 # the operator reads above: a canonical event is described by its identifiers,
 # retention marks and payload structure, never by a stored value. The legacy
-# events/patientTimeline/eventStatistics/eventStream fields are unrelated and
-# unchanged.
+# eventStream subscription is unrelated and unchanged.
 # =============================================================================
 
 input OperatorCanonicalEventFilter {

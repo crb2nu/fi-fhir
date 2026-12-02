@@ -159,7 +159,7 @@ func TestGraphQLHTTPBoundary(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewServer: %v", err)
 		}
-		deepQuery := []byte(`{"query":"query { events(first: 1) { edges { node { id } } } }"}`)
+		deepQuery := []byte(`{"query":"query { patients(first: 1) { edges { node { mrn } } } }"}`)
 		req := httptest.NewRequest(http.MethodPost, limitedConfig.Path, bytes.NewReader(deepQuery))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+testBearerToken)
@@ -193,11 +193,11 @@ func TestGraphQLHTTPBoundary(t *testing.T) {
 			wantForbidden bool
 		}{
 			{name: "health alias", query: `query Safe { ready: health { status } }`},
-			{name: "selected safe operation", query: `query Safe { health { status } } query Unsafe { events(first: 1) { edges { node { id } } } }`, operationName: "Safe"},
-			{name: "mixed root", query: `query Mixed { health { status } events(first: 1) { edges { node { id } } } }`, wantForbidden: true},
-			{name: "fragment spread", query: `query Hidden { ...LegacyFields } fragment LegacyFields on Query { events(first: 1) { edges { node { id } } } }`, wantForbidden: true},
-			{name: "inline fragment", query: `query Hidden { ... on Query { events(first: 1) { edges { node { id } } } } }`, wantForbidden: true},
-			{name: "aliased legacy field", query: `query Hidden { health: events(first: 1) { edges { node { id } } } }`, wantForbidden: true},
+			{name: "selected safe operation", query: `query Safe { health { status } } query Unsafe { patients(first: 1) { edges { node { mrn } } } }`, operationName: "Safe"},
+			{name: "mixed root", query: `query Mixed { health { status } patients(first: 1) { edges { node { mrn } } } }`, wantForbidden: true},
+			{name: "fragment spread", query: `query Hidden { ...LegacyFields } fragment LegacyFields on Query { patients(first: 1) { edges { node { mrn } } } }`, wantForbidden: true},
+			{name: "inline fragment", query: `query Hidden { ... on Query { patients(first: 1) { edges { node { mrn } } } } }`, wantForbidden: true},
+			{name: "aliased legacy field", query: `query Hidden { health: patients(first: 1) { edges { node { mrn } } } }`, wantForbidden: true},
 			{name: "schema introspection", query: `query Hidden { __schema { queryType { name } } }`, wantForbidden: true},
 		}
 		for _, tt := range tests {

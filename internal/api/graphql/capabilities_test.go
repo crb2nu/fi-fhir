@@ -362,7 +362,7 @@ func TestAuthCapabilityRepresentativesCoverTheirGroup(t *testing.T) {
 			"pauseIntegrationDeployment", "resumeIntegrationDeployment", "retireIntegrationDeployment", "deployIntegrationRelease",
 		}},
 		{clinicalReadCapability, ast.Query, []string{
-			"event", "events", "patient", "patients", "patientTimeline", "eventStatistics",
+			"event", "patient", "patients",
 			"activeEncounters", "activeEncounter", "activeEncounterByPatient", "projectionStatus",
 		}},
 		{connectionsReadCapability, ast.Query, []string{

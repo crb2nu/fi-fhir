@@ -72,11 +72,13 @@ func TestTransportGateRoleMapShape(t *testing.T) {
 	// operatorAdmissionStatistics); E-1 added eight (three definition reads,
 	// five authoring writes). Session summaries add one compatibility read.
 	// integrationRegistryOmissions adds one fine-grained definition read.
-	if total != 157 {
-		t.Errorf("mapped root fields = %d, want 157", total)
+	// Removing the legacy events, patientTimeline and eventStatistics queries
+	// took three clinical reads out of the fine-grained bucket.
+	if total != 154 {
+		t.Errorf("mapped root fields = %d, want 154", total)
 	}
-	if fineGrained != 51 {
-		t.Errorf("fine-grained root fields = %d, want 51", fineGrained)
+	if fineGrained != 48 {
+		t.Errorf("fine-grained root fields = %d, want 48", fineGrained)
 	}
 	if compatibility != 106 {
 		t.Errorf("compatibility-bucket root fields = %d, want 106", compatibility)

@@ -52,12 +52,6 @@ models:
   SourceFormat:
     model:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.SourceFormat
-  EventOrderField:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.EventOrderField
-  OrderDirection:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.OrderDirection
 
   # Concrete event types
   PatientAdmitEvent:
@@ -131,12 +125,6 @@ models:
   PageInfo:
     model:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.PageInfo
-  EventEdge:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.EventEdge
-  EventConnection:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.EventConnection
   PatientEdge:
     model:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.PatientEdge
@@ -209,21 +197,6 @@ models:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.IntegrationSessionEvent
 
   # Event Sourcing / Projection types
-  TimelineEvent:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.TimelineEvent
-  PatientTimeline:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.PatientTimeline
-  EventTypeCount:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.EventTypeCount
-  SourceCount:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.SourceCount
-  EventStatistics:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.EventStatistics
   ActiveEncounter:
     model:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.ActiveEncounter
@@ -235,9 +208,6 @@ models:
   EventFilter:
     model:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.EventFilter
-  EventOrderBy:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.EventOrderBy
   PatientFilter:
     model:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.PatientFilter

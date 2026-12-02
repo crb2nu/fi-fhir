@@ -759,19 +759,6 @@ export type EventClassificationRuleInput = {
   priority: Scalars['Int']['input'];
 };
 
-export type EventConnection = {
-  __typename?: 'EventConnection';
-  edges: Array<EventEdge>;
-  pageInfo: PageInfo;
-  totalCount: Scalars['Int']['output'];
-};
-
-export type EventEdge = {
-  __typename?: 'EventEdge';
-  cursor: Scalars['String']['output'];
-  node: Event;
-};
-
 export type EventFilter = {
   correlationId: InputMaybe<Scalars['String']['input']>;
   fromTimestamp: InputMaybe<Scalars['DateTime']['input']>;
@@ -779,23 +766,6 @@ export type EventFilter = {
   sources: InputMaybe<Array<Scalars['String']['input']>>;
   toTimestamp: InputMaybe<Scalars['DateTime']['input']>;
   types: InputMaybe<Array<EventType>>;
-};
-
-export type EventOrderBy = {
-  direction: OrderDirection;
-  field: EventOrderField;
-};
-
-export type EventOrderField =
-  | 'SOURCE'
-  | 'TIMESTAMP'
-  | 'TYPE';
-
-export type EventStatistics = {
-  __typename?: 'EventStatistics';
-  bySource: Array<SourceCount>;
-  byType: Array<EventTypeCount>;
-  totalEvents: Scalars['Int']['output'];
 };
 
 export type EventType =
@@ -835,12 +805,6 @@ export type EventType =
   | 'PROCEDURE'
   | 'SOCIAL_HISTORY'
   | 'VITAL_SIGN';
-
-export type EventTypeCount = {
-  __typename?: 'EventTypeCount';
-  count: Scalars['Int']['output'];
-  eventType: Scalars['String']['output'];
-};
 
 export type ExplainWorkflowInput = {
   audience: InputMaybe<Scalars['String']['input']>;
@@ -2507,10 +2471,6 @@ export type OperatorStatisticsWindow = {
   to: Scalars['DateTime']['input'];
 };
 
-export type OrderDirection =
-  | 'ASC'
-  | 'DESC';
-
 export type PageInfo = {
   __typename?: 'PageInfo';
   endCursor: Maybe<Scalars['String']['output']>;
@@ -2619,14 +2579,6 @@ export type PatientFilter = {
   familyName: InputMaybe<Scalars['String']['input']>;
   givenName: InputMaybe<Scalars['String']['input']>;
   mrn: InputMaybe<Scalars['String']['input']>;
-};
-
-export type PatientTimeline = {
-  __typename?: 'PatientTimeline';
-  eventCount: Scalars['Int']['output'];
-  events: Array<TimelineEvent>;
-  lastUpdated: Scalars['DateTime']['output'];
-  mrn: Scalars['ID']['output'];
 };
 
 export type PeekBatchConnectionInput = {
@@ -2799,10 +2751,6 @@ export type Query = {
   debugSession: Maybe<DebugSession>;
   engineRuntime: EngineRuntime;
   event: Maybe<Event>;
-  /** @deprecated Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries. */
-  eventStatistics: EventStatistics;
-  /** @deprecated Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries. */
-  events: EventConnection;
   explainWarnings: Array<ExplainedWarning>;
   explainWorkflow: WorkflowExplanation;
   exportMappingsCSV: Scalars['String']['output'];
@@ -2837,8 +2785,6 @@ export type Query = {
   parsePreview: ParseResult;
   parsePreviewWithProfile: ParseResult;
   patient: Maybe<Patient>;
-  /** @deprecated Reads the legacy projection store that `serve` no longer writes; use the operator canonical-event queries. */
-  patientTimeline: Maybe<PatientTimeline>;
   patients: PatientConnection;
   pendingAutorouteStats: PendingAutorouteStats;
   profile: Maybe<SourceProfile>;
@@ -2931,14 +2877,6 @@ export type QueryDebugSessionArgs = {
 
 export type QueryEventArgs = {
   id: Scalars['ID']['input'];
-};
-
-
-export type QueryEventsArgs = {
-  after: InputMaybe<Scalars['String']['input']>;
-  filter: InputMaybe<EventFilter>;
-  first?: InputMaybe<Scalars['Int']['input']>;
-  orderBy: InputMaybe<EventOrderBy>;
 };
 
 
@@ -3091,14 +3029,6 @@ export type QueryParsePreviewWithProfileArgs = {
 
 export type QueryPatientArgs = {
   mrn: Scalars['ID']['input'];
-};
-
-
-export type QueryPatientTimelineArgs = {
-  fromTimestamp: InputMaybe<Scalars['DateTime']['input']>;
-  limit?: InputMaybe<Scalars['Int']['input']>;
-  mrn: Scalars['ID']['input'];
-  toTimestamp: InputMaybe<Scalars['DateTime']['input']>;
 };
 
 
@@ -3497,12 +3427,6 @@ export type SimulateSessionWorkflowInput = {
   workflowRevisionId: Scalars['ID']['input'];
 };
 
-export type SourceCount = {
-  __typename?: 'SourceCount';
-  count: Scalars['Int']['output'];
-  source: Scalars['String']['output'];
-};
-
 export type SourceFormat =
   | 'CDA'
   | 'CSV'
@@ -3717,16 +3641,6 @@ export type TerminologyMappingTableInput = {
   id: Scalars['ID']['input'];
   sourceSystem: Scalars['String']['input'];
   targetSystem: Scalars['String']['input'];
-};
-
-export type TimelineEvent = {
-  __typename?: 'TimelineEvent';
-  eventType: Scalars['String']['output'];
-  position: Scalars['Int']['output'];
-  source: Maybe<Scalars['String']['output']>;
-  streamId: Scalars['String']['output'];
-  summary: Scalars['String']['output'];
-  timestamp: Scalars['DateTime']['output'];
 };
 
 export type ToleranceConfig = {

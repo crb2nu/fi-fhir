@@ -110,7 +110,7 @@ var (
 	operatorReadCapability       = roleCapability{operation: ast.Query, field: "operatorReceipts", serviceRoles: operatorRead}
 	operatorDeliveryCapability   = roleCapability{operation: ast.Mutation, field: "replayDelivery", serviceRoles: operatorRecovery}
 	operatorDeploymentCapability = roleCapability{operation: ast.Mutation, field: "deployIntegrationRelease", serviceRoles: operatorDeployment}
-	clinicalReadCapability       = roleCapability{operation: ast.Query, field: "events"}
+	clinicalReadCapability       = roleCapability{operation: ast.Query, field: "patients"}
 	// The connection catalog (.loom/38 C-0). connection.Service re-checks the
 	// same role lists the transport gate names, so the service half equals the
 	// transport half, as it does for the operator plane.

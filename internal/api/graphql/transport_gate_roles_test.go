@@ -79,11 +79,8 @@ func compatibilityBucketOperations() []controlPlaneOperation {
 func clinicalReadOperations() []controlPlaneOperation {
 	return []controlPlaneOperation{
 		{field: "event", document: `query Op { event(id: "e-1") { id } }`},
-		{field: "events", document: `query Op { events(first: 1) { totalCount } }`},
 		{field: "patient", document: `query Op { patient(mrn: "p-1") { mrn } }`},
 		{field: "patients", document: `query Op { patients(first: 1) { totalCount } }`},
-		{field: "patientTimeline", document: `query Op { patientTimeline(mrn: "p-1") { mrn } }`},
-		{field: "eventStatistics", document: `query Op { eventStatistics { totalEvents } }`},
 		{field: "activeEncounters", document: `query Op { activeEncounters { id } }`},
 		{field: "activeEncounter", document: `query Op { activeEncounter(id: "v-1") { id } }`},
 		{field: "activeEncounterByPatient", document: `query Op { activeEncounterByPatient(mrn: "p-1") { id } }`},
@@ -103,7 +100,7 @@ func TestTransportGate_ClinicalReadRoleIsLimitedToPHIQueries(t *testing.T) {
 
 	for _, operation := range []controlPlaneOperation{
 		{field: "patient", document: `query Op { patient(mrn: "p-1") { mrn } }`},
-		{field: "events", document: `query Op { events(first: 1) { totalCount } }`},
+		{field: "patients", document: `query Op { patients(first: 1) { totalCount } }`},
 	} {
 		t.Run("allowed/"+operation.field, func(t *testing.T) {
 			assertGatePassed(t, postTransportGate(t, handler, path, token, operation.document), operation.field)
@@ -296,9 +293,9 @@ func TestTransportGate_PreviewRoleIsUnchanged(t *testing.T) {
 			assertGateRefused(t, postTransportGate(t, handler, path, token, operation.document), operation.field)
 		})
 	}
-	t.Run("refused/events", func(t *testing.T) {
+	t.Run("refused/patients", func(t *testing.T) {
 		assertGateRefused(t, postTransportGate(t, handler, path, token,
-			`query Op { events(first: 1) { totalCount } }`), "events")
+			`query Op { patients(first: 1) { totalCount } }`), "patients")
 	})
 }
 

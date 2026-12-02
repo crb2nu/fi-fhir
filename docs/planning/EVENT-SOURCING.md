@@ -331,7 +331,11 @@ routes:
 
 ### GraphQL Integration
 
-The GraphQL API can query projections:
+The GraphQL API can query projections. This is the original design sketch:
+`patientTimeline` and `eventStatistics` were later removed from the shipped
+schema (they read a legacy store `serve` no longer writes); use the operator
+canonical-event queries (`operatorCanonicalEvents`,
+`operatorAdmissionStatistics`) instead.
 
 ```graphql
 type Query {

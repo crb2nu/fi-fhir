@@ -116,6 +116,7 @@ payload. So every count here is a count of rows that still exist. See
 - **It has no patient timeline.** Payload values are never read back, by
   design, so nothing on this page can be arranged by patient.
 - **It does not read the legacy event store.** The older `events`,
-  `patientTimeline`, `eventStatistics` and `eventStream` GraphQL fields still
-  exist in the schema, but the IDE no longer calls them: on `serve` they have
-  no writer and would always be empty.
+  `patientTimeline` and `eventStatistics` GraphQL queries have been removed
+  from the schema; this page reads `operatorCanonicalEvents` instead. The
+  legacy `eventStream` subscription still exists, but this page does not use
+  it: on `serve` the legacy store has no writer and would always be empty.
