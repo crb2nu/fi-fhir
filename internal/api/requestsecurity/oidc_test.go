@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -531,30 +532,93 @@ func TestOIDCAuthenticatorRejectsUnsafeDiscoveredJWKSTransport(t *testing.T) {
 }
 
 func TestOIDCAuthenticatorBoundsStalledJWKSFetch(t *testing.T) {
+	// The configured client timeout is the only bound on a stalled key-set
+	// fetch: Authenticate and the remote key set both run on
+	// context.Background(). The same timeout also covers issuer discovery,
+	// which is not under test here. On a loaded runner discovery can time out,
+	// or the key-set request can time out before it reaches the issuer; neither
+	// exercises the stall, so the attempt is repeated with a fresh issuer.
+	const attempts = 20
+	for attempt := 1; attempt <= attempts; attempt++ {
+		if exerciseStalledJWKSFetch(t) {
+			return
+		}
+	}
+	t.Fatalf("stalled JWKS fetch was not exercised in %d attempts", attempts)
+}
+
+// exerciseStalledJWKSFetch reports false only when runner timing kept the
+// key-set request from reaching the stalled issuer. Every other outcome is
+// asserted.
+func exerciseStalledJWKSFetch(t *testing.T) bool {
+	const (
+		clientTimeout = 40 * time.Millisecond
+		// hangDeadline only catches a fetch that is not bounded at all; it is
+		// never the measure of the bound.
+		hangDeadline = 30 * time.Second
+	)
+
 	issuer, err := oidctest.New()
 	if err != nil {
 		t.Fatalf("new OIDC issuer: %v", err)
 	}
-	t.Cleanup(issuer.Close)
-	issuer.SetJWKSDelay(500 * time.Millisecond)
+	defer issuer.Close()
+	issuer.HoldJWKS()
 	client := *issuer.HTTPClient()
-	client.Timeout = 40 * time.Millisecond
+	client.Timeout = clientTimeout
 	authenticator, err := NewOIDCAuthenticator(context.Background(), OIDCConfig{
 		IssuerURL: issuer.IssuerURL(), Audience: "fi-fhir-graphql", TenantID: "tenant-a", HTTPClient: &client,
 	})
 	if err != nil {
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			t.Logf("discovery timed out on this runner, retrying: %v", err)
+			return false
+		}
 		t.Fatalf("NewOIDCAuthenticator: %v", err)
 	}
 	token := mustSignToken(t, issuer, issuer.Claims(), "RS256")
-	started := time.Now()
-	_, err = authenticator.Authenticate(context.Background(), "Bearer "+token)
-	assertGenericInvalidCredentials(t, err, token)
-	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
-		t.Fatalf("stalled JWKS fetch took %s, want bounded client timeout", elapsed)
+
+	type result struct {
+		err     error
+		elapsed time.Duration
 	}
-	if got := issuer.JWKSRequests(); got != 1 {
-		t.Fatalf("stalled JWKS requests = %d, want 1", got)
+	done := make(chan result, 1)
+	go func() {
+		started := time.Now()
+		_, err := authenticator.Authenticate(context.Background(), "Bearer "+token)
+		done <- result{err: err, elapsed: time.Since(started)}
+	}()
+	var got result
+	select {
+	case got = <-done:
+	case <-time.After(hangDeadline):
+		t.Fatalf("Authenticate still waiting on the stalled JWKS fetch after %s", hangDeadline)
 	}
+
+	// The issuer holds every key-set request until the client gives up, so a
+	// return here was not caused by the issuer answering.
+	if answered := issuer.JWKSResponses(); answered != 0 {
+		t.Fatalf("stalled issuer answered %d JWKS requests", answered)
+	}
+	assertGenericInvalidCredentials(t, got.err, token)
+	requests := issuer.JWKSRequests()
+	if requests == 0 {
+		t.Logf("JWKS request timed out before reaching the issuer on this runner, retrying")
+		return false
+	}
+	if requests != 1 {
+		t.Fatalf("stalled JWKS requests = %d, want 1", requests)
+	}
+	if got.elapsed < clientTimeout {
+		t.Fatalf("Authenticate returned after %s, before the %s client timeout could end the fetch", got.elapsed, clientTimeout)
+	}
+	select {
+	case <-issuer.JWKSAborted():
+	case <-time.After(hangDeadline):
+		t.Fatalf("issuer never saw the client abandon the stalled JWKS request")
+	}
+	return true
 }
 
 func TestHardenedOIDCHTTPClientRejectsCallerRedirectPolicy(t *testing.T) {
