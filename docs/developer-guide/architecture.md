@@ -216,7 +216,7 @@ type Mutation {
 }
 
 type Subscription {
-    eventStream(filter: EventFilter): Event!
+    workflowEvents(workflowName: String!): WorkflowEventNotification!
 }
 ```
 

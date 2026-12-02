@@ -117,6 +117,5 @@ payload. So every count here is a count of rows that still exist. See
   design, so nothing on this page can be arranged by patient.
 - **It does not read the legacy event store.** The older `events`,
   `patientTimeline` and `eventStatistics` GraphQL queries have been removed
-  from the schema; this page reads `operatorCanonicalEvents` instead. The
-  legacy `eventStream` subscription still exists, but this page does not use
-  it: on `serve` the legacy store has no writer and would always be empty.
+  from the schema, and so has the legacy `eventStream` subscription; this page
+  reads `operatorCanonicalEvents` instead.

@@ -1,9 +1,9 @@
 import { writable } from 'svelte/store';
-import type { EventStreamSubscription, WorkflowEventsSubscription } from '$lib/gen/graphql';
+import type { WorkflowEventsSubscription } from '$lib/gen/graphql';
 
 export type RuntimeOutputSeverity = 'info' | 'warning' | 'error';
 
-export type RuntimeOutputKind = 'workflow' | 'event-stream';
+export type RuntimeOutputKind = 'workflow';
 
 export type RuntimeOutputEntry = {
   id: string;
@@ -88,25 +88,6 @@ function createWorkflowMessage(notification: WorkflowEventsSubscription['workflo
   };
 }
 
-function createEventStreamMessage(event: EventStreamSubscription['eventStream']): {
-  severity: RuntimeOutputSeverity;
-  message: string;
-  details: string[];
-} {
-  const formatLabel = event.sourceFormat ?? 'Unknown source format';
-  const correlationLabel = event.correlationId ? `Correlation ${event.correlationId}` : 'No correlation ID';
-
-  return {
-    severity: event.sourceFormat ? 'info' : 'warning',
-    message: `${formatLabel} event from ${event.source}. ${correlationLabel}.`,
-    details: [
-      `Event type: ${toTitleCase(event.type)}`,
-      `Source format: ${event.sourceFormat ?? 'unknown'}`,
-      `Correlation ID: ${event.correlationId ?? 'n/a'}`
-    ]
-  };
-}
-
 export function describeWorkflowOutput(notification: WorkflowEventsSubscription['workflowEvents']): RuntimeOutputEntry {
   const summary = createWorkflowMessage(notification);
   return {
@@ -117,20 +98,6 @@ export function describeWorkflowOutput(notification: WorkflowEventsSubscription[
     title: `${notification.workflow} · ${toTitleCase(notification.event.type)}`,
     message: summary.message,
     source: notification.event.source,
-    details: summary.details
-  };
-}
-
-export function describeEventStreamOutput(event: EventStreamSubscription['eventStream']): RuntimeOutputEntry {
-  const summary = createEventStreamMessage(event);
-  return {
-    id: nextEntryId('event'),
-    timestamp: event.timestamp,
-    severity: summary.severity,
-    kind: 'event-stream',
-    title: toTitleCase(event.type),
-    message: summary.message,
-    source: event.source,
     details: summary.details
   };
 }
@@ -163,6 +130,14 @@ export function activateRuntimeOutputFeed(feedKey: string, feedLabel: string, fe
       status: 'connecting',
     };
   });
+}
+
+/** Leave the current feed: its entries go, the active debug session stays. */
+export function deactivateRuntimeOutputFeed(): void {
+  runtimeOutputState.update((state) => ({
+    ...initialState,
+    activeSessionId: state.activeSessionId,
+  }));
 }
 
 export function markRuntimeOutputConnected(): void {

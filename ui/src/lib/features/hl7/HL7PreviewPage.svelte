@@ -25,7 +25,6 @@
   import type { NewHL7Sample } from '$lib/features/hl7/samples/types';
   import { redactHL7, type HL7RedactionMode } from '$lib/domain/hl7Redact';
   import EventLineagePanel from '$lib/features/hl7/components/EventLineagePanel.svelte';
-  import EventStreamPanel from '$lib/features/events/EventStreamPanel.svelte';
   import ExtractionPanel from '$lib/ui/ExtractionPanel.svelte';
   import QualityBadge from '$lib/ui/QualityBadge.svelte';
   import { registerCommands, unregisterCommands, type Command } from '$lib/ui/ide/commandRegistry';
@@ -548,8 +547,7 @@
     | 'extraction'
     | 'inspector'
     | 'profile'
-    | 'process'
-    | 'live';
+    | 'process';
   let activeTab: ResultsTab = 'warnings';
   let selectedPath: string | null = null;
   let selectedLocation: HL7PathLocation | null = null;
@@ -1000,8 +998,7 @@
     { id: 'extraction', label: 'Extraction' },
     { id: 'inspector', label: 'Inspector' },
     { id: 'profile', label: 'Profile draft' },
-    { id: 'process', label: 'Process' },
-    { id: 'live', label: 'Live events' }
+    { id: 'process', label: 'Process' }
   ] satisfies TabItem[];
 
   // The stateless status line (the session engine renders SessionRunProgress).
@@ -1857,9 +1854,6 @@
                   <Badge tone={processState.result.success ? 'success' : 'danger'} dot>
                     {processState.result.success ? 'Submitted' : 'Submission failed'}
                   </Badge>
-                  <Button variant="ghost" disabled={$previewState.loading} onclick={() => (activeTab = 'live')}>
-                    View live events
-                  </Button>
                 </div>
                 <KeyValue
                   columns={2}
@@ -1905,15 +1899,6 @@
                 {/if}
               </div>
             {/if}
-          {:else if activeTab === 'live'}
-            <EventStreamPanel
-              initialSource={lastProcessedSource ?? $previewState.source}
-              initialCorrelationId={
-                processState.state === 'running' || processState.state === 'error' || processState.state === 'done'
-                  ? processState.correlationId
-                  : ''
-              }
-            />
           {/if}
         </div>
       </div>

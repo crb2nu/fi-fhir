@@ -481,7 +481,7 @@ func TestIntegrationSessionSSEBoundary(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewServer: %v", err)
 		}
-		response := executeSSE(t, server.Handler(), config.Path, `subscription Legacy { eventStream { id } }`)
+		response := executeSSE(t, server.Handler(), config.Path, `subscription Legacy { patientEvents(mrn: "m") { id } }`)
 		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"code":"FORBIDDEN"`) {
 			t.Fatalf("legacy stream response = status %d body=%s", response.Code, response.Body.String())
 		}

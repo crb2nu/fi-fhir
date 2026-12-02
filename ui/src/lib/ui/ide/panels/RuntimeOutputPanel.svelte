@@ -1,12 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount, createEventDispatcher } from 'svelte';
   import { subscribe as wsSubscribe } from '$lib/graphql/subscriptions';
-  import {
-    noteStreamError,
-    streamStatus,
-    type StreamRoot
-  } from '$lib/graphql/streamAvailability';
-  import { EventStreamDocument, WorkflowEventsDocument } from '$lib/gen/graphql';
+  import { noteStreamError, streamStatus } from '$lib/graphql/streamAvailability';
+  import { WorkflowEventsDocument } from '$lib/gen/graphql';
   import Eraser from '@lucide/svelte/icons/eraser';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { Badge, Button } from '$lib/ui/primitives';
@@ -17,7 +13,7 @@
     activateRuntimeOutputFeed,
     appendRuntimeOutputEntry,
     clearRuntimeOutputEntries,
-    describeEventStreamOutput,
+    deactivateRuntimeOutputFeed,
     describeWorkflowOutput,
     formatRuntimeOutputTimestamp,
     markRuntimeOutputConnected,
@@ -36,25 +32,22 @@
   let latestTimestamp: string | null = null;
   let statusLabel = 'Idle';
   let statusVariant: 'neutral' | 'success' | 'danger' | 'info' = 'neutral';
-  let feedLabel = 'Event stream';
-  let stateMessage = 'Live output will appear here as workflow or event stream messages arrive.';
+  const feedLabel = 'Workflow feed';
+  let stateMessage = 'Runtime output appears here once the workflow draft has a name.';
 
-  // The feed rides `workflowEvents` (a named draft) or `eventStream`; when the
-  // deployment cannot stream that root the panel says so and never subscribes.
+  // The feed rides `workflowEvents` for the named workflow draft. When the
+  // deployment cannot stream that root the panel says so and never subscribes,
+  // named draft or not; with no name there is nothing to tail, so it idles.
   const workflowFeedStatus = streamStatus('workflowEvents');
-  const eventFeedStatus = streamStatus('eventStream');
-  $: feedRoot = (workflowName ? 'workflowEvents' : 'eventStream') as StreamRoot;
-  $: feedStatus = feedRoot === 'workflowEvents' ? $workflowFeedStatus : $eventFeedStatus;
-  $: feedUnavailable = feedStatus.availability === 'unavailable' ? feedStatus : null;
+  $: feedUnavailable = $workflowFeedStatus.availability === 'unavailable' ? $workflowFeedStatus : null;
   $: if (feedUnavailable && unsubscribe) stopSubscription();
 
   function currentFeedUnavailable(): boolean {
-    const status = workflowName ? $workflowFeedStatus : $eventFeedStatus;
-    return status.availability === 'unavailable';
+    return $workflowFeedStatus.availability === 'unavailable';
   }
 
-  function handleStreamError(root: StreamRoot, err: Error): void {
-    if (noteStreamError(root, err)) {
+  function handleStreamError(err: Error): void {
+    if (noteStreamError('workflowEvents', err)) {
       markRuntimeOutputIdle();
       return;
     }
@@ -69,10 +62,16 @@
     markRuntimeOutputIdle();
   }
 
-  function subscribeToFeed(): void {
-    const feedKey = workflowName ? `workflow:${workflowName}` : 'event-stream';
-    const feedKind = workflowName ? 'workflow' : 'event-stream';
-    const feedLabel = workflowName ? `Workflow ${workflowName}` : 'Event stream';
+  function subscribeToFeed(name: string = workflowName): void {
+    if (!name) {
+      // Leaving a named feed drops its entries, as switching feeds always has.
+      stopSubscription();
+      if ($runtimeOutputState.feedKey) deactivateRuntimeOutputFeed();
+      return;
+    }
+
+    const feedKey = `workflow:${name}`;
+    const label = `Workflow ${name}`;
 
     if (feedKey === $runtimeOutputState.feedKey && unsubscribe) {
       return;
@@ -84,37 +83,18 @@
       clearRuntimeOutputEntries();
     }
 
-    activateRuntimeOutputFeed(feedKey, feedLabel, feedKind);
-
-    if (feedKind === 'workflow') {
-      unsubscribe = wsSubscribe(
-        WorkflowEventsDocument,
-        { workflowName },
-        {
-          onData: (data) => {
-            if (!data.workflowEvents) return;
-            appendRuntimeOutputEntry(describeWorkflowOutput(data.workflowEvents));
-            markRuntimeOutputConnected();
-          },
-          onError: (err) => handleStreamError('workflowEvents', err),
-          onComplete: () => {
-            markRuntimeOutputIdle();
-          }
-        }
-      );
-      return;
-    }
+    activateRuntimeOutputFeed(feedKey, label, 'workflow');
 
     unsubscribe = wsSubscribe(
-      EventStreamDocument,
-      { filter: null },
+      WorkflowEventsDocument,
+      { workflowName: name },
       {
         onData: (data) => {
-          if (!data.eventStream) return;
-          appendRuntimeOutputEntry(describeEventStreamOutput(data.eventStream));
+          if (!data.workflowEvents) return;
+          appendRuntimeOutputEntry(describeWorkflowOutput(data.workflowEvents));
           markRuntimeOutputConnected();
         },
-        onError: (err) => handleStreamError('eventStream', err),
+        onError: handleStreamError,
         onComplete: () => {
           markRuntimeOutputIdle();
         }
@@ -155,23 +135,25 @@
         : $runtimeOutputState.status === 'connecting'
           ? 'info'
           : 'neutral';
-  $: feedLabel = $runtimeOutputState.feedKind === 'workflow' ? 'Workflow feed' : 'Event stream';
   $: stateMessage =
     $runtimeOutputState.error
       ? 'The console is disconnected. Try reconnecting once the backend is healthy.'
       : $runtimeOutputState.connected || entryCount > 0
         ? 'The feed is healthy and waiting for the next runtime event.'
         : $runtimeOutputState.status === 'connecting'
-          ? 'Connecting to live output for workflow and event stream activity.'
-          : 'Live output will appear here as workflow or event stream messages arrive.';
+          ? 'Connecting to live output for the workflow draft.'
+          : workflowName
+            ? 'Live output will appear here as workflow events arrive.'
+            : 'Runtime output appears here once the workflow draft has a name.';
   $: if ($debugSession?.id) {
     setRuntimeOutputSessionId($debugSession.id);
   } else {
     setRuntimeOutputSessionId(null);
   }
 
+  // Re-evaluate the feed whenever the draft name changes.
   $: if (mounted) {
-    subscribeToFeed();
+    subscribeToFeed(workflowName);
   }
 
   onDestroy(() => {
@@ -182,8 +164,8 @@
 <div class="panel">
   {#if feedUnavailable}
     <StreamingUnavailable
-      root={feedRoot}
-      subject={feedRoot === 'workflowEvents' ? `workflow ${workflowName} output` : 'runtime output'}
+      root="workflowEvents"
+      subject={workflowName ? `workflow ${workflowName} output` : 'runtime output'}
       reason={feedUnavailable.reason}
       alternative="Dry runs in the workflow builder and Run Diagnostics in the Workflows monitor show recorded results."
     />
@@ -228,8 +210,10 @@
         The console is disconnected. Try reconnecting once the backend is healthy.
       {:else if $runtimeOutputState.status === 'connected'}
         The feed is healthy and waiting for the next runtime event.
+      {:else if workflowName}
+        Live output will appear here as workflow events arrive.
       {:else}
-        Live output will appear here as workflow events or stream events arrive.
+        Runtime output appears here once the workflow draft has a name.
       {/if}
     </p>
   {:else}
@@ -244,7 +228,7 @@
           <span class="severity" class:warning={entry.severity === 'warning'} class:error={entry.severity === 'error'}>
             {entry.severity}
           </span>
-          <span class="kind">{entry.kind === 'workflow' ? 'Workflow' : 'Event stream'}</span>
+          <span class="kind">Workflow</span>
           <span class="entry-text">
             <span class="entry-title">{entry.title}</span>
             <span class="entry-message">{entry.message}</span>

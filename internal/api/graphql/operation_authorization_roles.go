@@ -327,7 +327,6 @@ var rootFieldRoles = map[ast.Operation]map[string][]string{
 		// streams are additionally constrained by the stream-context rule in
 		// integrationSessionStreamOperationAllowed, which this slice leaves
 		// byte-for-byte unchanged.
-		"eventStream":              legacyCompatibility,
 		"workflowEvents":           legacyCompatibility,
 		"patientEvents":            legacyCompatibility,
 		"integrationSessionEvents": legacyCompatibility,

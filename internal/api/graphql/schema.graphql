@@ -316,15 +316,6 @@ type PatientConnection {
 # Query Types
 # =============================================================================
 
-input EventFilter {
-  types: [EventType!]
-  sources: [String!]
-  patientMrn: String
-  fromTimestamp: DateTime
-  toTimestamp: DateTime
-  correlationId: String
-}
-
 input PatientFilter {
   mrn: String
   familyName: String
@@ -848,9 +839,6 @@ type WorkflowEventNotification {
 }
 
 type Subscription {
-  # Stream all events
-  eventStream(filter: EventFilter): Event!
-
   # Stream events for a specific workflow
   workflowEvents(workflowName: String!): WorkflowEventNotification!
 
@@ -2742,8 +2730,7 @@ extend type Mutation {
 # admission path committed, joined to their receipts, and counts admissions and
 # delivery attempts from columns. Same role, tenant scope and payload rule as
 # the operator reads above: a canonical event is described by its identifiers,
-# retention marks and payload structure, never by a stored value. The legacy
-# eventStream subscription is unrelated and unchanged.
+# retention marks and payload structure, never by a stored value.
 # =============================================================================
 
 input OperatorCanonicalEventFilter {

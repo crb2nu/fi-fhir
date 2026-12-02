@@ -128,7 +128,7 @@ one Playwright project each, and a fourth project on the first stack:
 
 | Project | API differs by | Proves |
 |---|---|---|
-| `operator-bundle` | — (full operator bundle, sessions on) | `/api/auth/status` capabilities; operator Messages list with no pre-flight or "forbidden"; an `integrationSessionEvents` SSE stream answers 200 `text/event-stream` and the HL7 run panel listens within 10 s, while Events → Live Stream shows `streaming-unavailable` for `eventStream`; Copilot "not configured"; no phantom Problems badge or Platform indicator |
+| `operator-bundle` | — (full operator bundle, sessions on) | `/api/auth/status` capabilities; operator Messages list with no pre-flight or "forbidden"; an `integrationSessionEvents` SSE stream answers 200 `text/event-stream` and the HL7 run panel listens within 10 s, while HL7 intake has no Live events tab and no page selects `eventStream`; Copilot "not configured"; no phantom Problems badge or Platform indicator |
 | `missing-operator-role` | no `integration.operator` | `operator-preflight` names `integration.operator` and no operator query is sent |
 | `sessions-off` | `FI_FHIR_INTEGRATION_SESSION_ENABLED` unset | `subscriptions == []`, `streaming: false`, HL7 intake shows `streaming-unavailable` for `integrationSessionEvents` and still previews on the stateless path |
 | `visual` | — (reuses the `operator-bundle` stack, runs last) | a settled 1440×900 PNG of every route, the Problems panel and the command palette in `e2e-results/visual/`, and none of `FORBIDDEN_COPY` (`e2e/support.ts`) rendered; `DESIGN.md` "How to review a UI MR" |

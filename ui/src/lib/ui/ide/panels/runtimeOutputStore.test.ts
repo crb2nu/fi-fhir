@@ -3,7 +3,7 @@ import { get } from 'svelte/store';
 import {
   activateRuntimeOutputFeed,
   appendRuntimeOutputEntry,
-  describeEventStreamOutput,
+  deactivateRuntimeOutputFeed,
   describeWorkflowOutput,
   resetRuntimeOutputFeed,
   runtimeOutputState,
@@ -36,31 +36,14 @@ describe('runtimeOutputStore', () => {
     expect(entry.message).toContain('Duration 42ms');
   });
 
-  it('maps event stream notifications into structured output entries', () => {
-    const entry = describeEventStreamOutput({
-      id: 'event-2',
-      type: 'LAB_RESULT',
-      timestamp: '2026-03-31T11:15:00.000Z',
-      source: 'event-bus',
-      sourceFormat: 'HL7v2',
-      correlationId: 'corr-123'
-    } as never);
-
-    expect(entry.severity).toBe('info');
-    expect(entry.kind).toBe('event-stream');
-    expect(entry.title).toBe('Lab Result');
-    expect(entry.message).toContain('HL7v2 event from event-bus');
-    expect(entry.details).toContain('Correlation ID: corr-123');
-  });
-
   it('keeps only the most recent runtime output entries', () => {
-    activateRuntimeOutputFeed('event-stream', 'Event stream', 'event-stream');
+    activateRuntimeOutputFeed('workflow:adt-routing', 'Workflow adt-routing', 'workflow');
 
     for (let index = 0; index < 101; index += 1) {
       appendRuntimeOutputEntry({
         timestamp: `2026-03-31T12:${String(index % 60).padStart(2, '0')}:00.000Z`,
         severity: 'info',
-        kind: 'event-stream',
+        kind: 'workflow',
         title: `Entry ${index}`,
         message: `Message ${index}`,
         source: 'event-bus',
@@ -79,13 +62,13 @@ describe('runtimeOutputStore', () => {
   });
 
   it('tags entries with activeSessionId when set', () => {
-    activateRuntimeOutputFeed('event-stream', 'Event stream', 'event-stream');
+    activateRuntimeOutputFeed('workflow:adt-routing', 'Workflow adt-routing', 'workflow');
     setRuntimeOutputSessionId('session-42');
 
     const entry = appendRuntimeOutputEntry({
       timestamp: '2026-04-01T10:00:00.000Z',
       severity: 'info',
-      kind: 'event-stream',
+      kind: 'workflow',
       title: 'Test',
       message: 'Tagged entry',
       source: 'test',
@@ -96,12 +79,12 @@ describe('runtimeOutputStore', () => {
   });
 
   it('does not tag entries when no activeSessionId is set', () => {
-    activateRuntimeOutputFeed('event-stream', 'Event stream', 'event-stream');
+    activateRuntimeOutputFeed('workflow:adt-routing', 'Workflow adt-routing', 'workflow');
 
     const entry = appendRuntimeOutputEntry({
       timestamp: '2026-04-01T10:00:00.000Z',
       severity: 'info',
-      kind: 'event-stream',
+      kind: 'workflow',
       title: 'Test',
       message: 'Untagged entry',
       source: 'test',
@@ -109,6 +92,29 @@ describe('runtimeOutputStore', () => {
     });
 
     expect(entry.sessionId).toBeUndefined();
+  });
+
+  it('drops the entries but keeps the debug session when the feed is left', () => {
+    activateRuntimeOutputFeed('workflow:adt-routing', 'Workflow adt-routing', 'workflow');
+    setRuntimeOutputSessionId('session-42');
+    appendRuntimeOutputEntry({
+      timestamp: '2026-04-01T10:00:00.000Z',
+      severity: 'info',
+      kind: 'workflow',
+      title: 'Test',
+      message: 'Old feed entry',
+      source: 'test',
+      details: []
+    });
+
+    deactivateRuntimeOutputFeed();
+
+    const state = get(runtimeOutputState);
+    expect(state.entries).toHaveLength(0);
+    expect(state.feedKey).toBe('');
+    expect(state.feedKind).toBeNull();
+    expect(state.status).toBe('idle');
+    expect(state.activeSessionId).toBe('session-42');
   });
 
   it('resets activeSessionId on feed reset', () => {

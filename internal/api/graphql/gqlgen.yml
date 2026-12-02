@@ -205,9 +205,6 @@ models:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.ProjectionStatus
 
   # Input types
-  EventFilter:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.EventFilter
   PatientFilter:
     model:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.PatientFilter

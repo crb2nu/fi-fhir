@@ -377,8 +377,8 @@ styles), by owning lane:
   24 px glow on the doc icon), `JourneyProgress.svelte` (retired);
   `GraphQLCredentialGate.svelte` background gradient; the Copilot `✦`.
 - **U-2 (home, events, operator)**: `SystemStatusPanel.svelte` indigo
-  gradient card; glows in `RecentEventsFeed.svelte` and
-  `EventStreamPanel.svelte`; the demo-alerts fallback.
+  gradient card; the glow in `RecentEventsFeed.svelte` (`EventStreamPanel.svelte`
+  has since been removed); the demo-alerts fallback.
 - **U-3 (intake, workflows, profiles, terminology)**: `AuthoringFlowRail.svelte`
   gradients; `ExtractionPanel.svelte` and `QualityBadge.svelte` gradients;
   glows in `WorkflowMonitor.svelte` and `CopilotPanel.svelte`;

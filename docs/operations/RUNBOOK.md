@@ -474,20 +474,18 @@ subscription is refused on the stream, even for `graphql:operator`:
 | Panel | Subscription | On this deployment |
 |---|---|---|
 | HL7 intake: Integration Session run progress | `integrationSessionEvents` | Streams when the session workspace is on |
-| HL7 intake → Live events | `eventStream` | Never streams |
 | Workflows → Monitor | `workflowEvents` | Never streams |
 | Debug | `debugStepEvent` | Never streams |
-| Runtime Output (bottom panel) | `workflowEvents` or `eventStream` | Never streams |
+| Runtime Output (bottom panel) | `workflowEvents`, for the named workflow draft; idle until a draft is named | Never streams |
 
-The four panels that never stream are working as designed. The allowlist is
+The three panels that never stream are working as designed. The allowlist is
 the durable API's PHI-minimal stream surface by design (IDE repair program,
 `.loom/36` corrections). The session roots carry redacted run stages,
 diagnostics and lineage. The legacy roots carry event payloads and runtime
 state from the pre-durable engine. Do not widen the allowlist to make a panel
-light up. Each honest state names the alternative on that surface: recorded
-events in the Events browser, completed runs under Run Diagnostics in the
-Workflows monitor, Dry Run in the workflow builder, and step-on-request in
-Debug.
+light up. Each honest state names the alternative on that surface: completed
+runs under Run Diagnostics in the Workflows monitor, Dry Run in the workflow
+builder, and step-on-request in Debug.
 
 **How the UI decides.** The credential gate reads `/api/auth/status` once per
 page load. Each panel resolves its own subscription root from `streaming` and

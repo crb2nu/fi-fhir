@@ -3475,11 +3475,6 @@ func (r *sessionSampleResolver) RedactedPayload(ctx context.Context, obj *model.
 	return r.sessionSampleRedactedPayload(ctx, obj)
 }
 
-// EventStream is the resolver for the eventStream field.
-func (r *subscriptionResolver) EventStream(ctx context.Context, filter *model.EventFilter) (<-chan model.Event, error) {
-	return r.Store.Subscribe(ctx, filter)
-}
-
 // WorkflowEvents is the resolver for the workflowEvents field.
 func (r *subscriptionResolver) WorkflowEvents(ctx context.Context, workflowName string) (<-chan *model.WorkflowEventNotification, error) {
 	// Subscribe to workflow events with optional workflow name filter
