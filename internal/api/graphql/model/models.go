@@ -236,17 +236,6 @@ type PageInfo struct {
 	EndCursor       *string `json:"endCursor,omitempty"`
 }
 
-type EventEdge struct {
-	Cursor string `json:"cursor"`
-	Node   Event  `json:"node"`
-}
-
-type EventConnection struct {
-	Edges      []EventEdge `json:"edges"`
-	PageInfo   PageInfo    `json:"pageInfo"`
-	TotalCount int         `json:"totalCount"`
-}
-
 type PatientEdge struct {
 	Cursor string  `json:"cursor"`
 	Node   Patient `json:"node"`

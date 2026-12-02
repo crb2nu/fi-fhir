@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model"
+	"gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/store"
 )
 
 func init() {
@@ -83,12 +84,12 @@ func TestLegacyRawAndExecutionResolversFailClosedByDefault(t *testing.T) {
 		})
 	}
 
-	events, err := resolver.Store.QueryEvents(ctx, nil, 10, nil, nil)
-	if err != nil {
-		t.Fatalf("ListEvents: %v", err)
+	memStore, ok := resolver.Store.(*store.MemoryStore)
+	if !ok {
+		t.Fatalf("resolver.Store = %T, want *store.MemoryStore", resolver.Store)
 	}
-	if events.TotalCount != 0 {
-		t.Fatalf("legacy containment persisted %d events", events.TotalCount)
+	if n := memStore.EventCount(); n != 0 {
+		t.Fatalf("legacy containment persisted %d events", n)
 	}
 	samples, err := resolver.integrationSessions.listSamples(session.ID)
 	if err != nil {

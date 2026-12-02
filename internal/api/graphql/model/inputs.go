@@ -12,12 +12,6 @@ type EventFilter struct {
 	CorrelationID *string     `json:"correlationId,omitempty"`
 }
 
-// EventOrderBy specifies ordering for event queries
-type EventOrderBy struct {
-	Field     EventOrderField `json:"field"`
-	Direction OrderDirection  `json:"direction"`
-}
-
 // PatientFilter is the input type for filtering patients
 type PatientFilter struct {
 	MRN         *string    `json:"mrn,omitempty"`

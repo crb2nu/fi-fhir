@@ -20,9 +20,6 @@ type EventStore interface {
 	// GetEvent retrieves a single event by ID.
 	GetEvent(ctx context.Context, id string) (model.Event, error)
 
-	// QueryEvents retrieves events matching the filter with pagination.
-	QueryEvents(ctx context.Context, filter *model.EventFilter, first int, after *string, orderBy *model.EventOrderBy) (*model.EventConnection, error)
-
 	// GetPatient retrieves a patient by MRN.
 	GetPatient(ctx context.Context, mrn string) (*model.Patient, error)
 
@@ -96,68 +93,13 @@ func (s *MemoryStore) GetEvent(ctx context.Context, id string) (model.Event, err
 	return event, nil
 }
 
-// QueryEvents retrieves events with filtering and pagination.
-func (s *MemoryStore) QueryEvents(ctx context.Context, filter *model.EventFilter, first int, after *string, orderBy *model.EventOrderBy) (*model.EventConnection, error) {
+// EventCount reports how many events the store holds. It is a test probe
+// (for example, proving that a contained call persisted nothing) and is
+// deliberately not part of the EventStore interface.
+func (s *MemoryStore) EventCount() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
-	// Filter events
-	filtered := make([]model.Event, 0)
-	for _, event := range s.events {
-		if matchesFilter(event, filter) {
-			filtered = append(filtered, event)
-		}
-	}
-
-	// Sort events
-	sortEvents(filtered, orderBy)
-
-	// Apply cursor-based pagination
-	startIdx := 0
-	if after != nil && *after != "" {
-		afterID, err := decodeCursor(*after)
-		if err == nil {
-			for i, e := range filtered {
-				if e.GetID() == afterID {
-					startIdx = i + 1
-					break
-				}
-			}
-		}
-	}
-
-	// Apply limit
-	endIdx := startIdx + first
-	if endIdx > len(filtered) {
-		endIdx = len(filtered)
-	}
-
-	// Build edges
-	edges := make([]model.EventEdge, 0, endIdx-startIdx)
-	for i := startIdx; i < endIdx; i++ {
-		edges = append(edges, model.EventEdge{
-			Cursor: encodeCursor(filtered[i].GetID()),
-			Node:   filtered[i],
-		})
-	}
-
-	// Build page info
-	var startCursor, endCursor *string
-	if len(edges) > 0 {
-		startCursor = &edges[0].Cursor
-		endCursor = &edges[len(edges)-1].Cursor
-	}
-
-	return &model.EventConnection{
-		Edges: edges,
-		PageInfo: model.PageInfo{
-			HasNextPage:     endIdx < len(filtered),
-			HasPreviousPage: startIdx > 0,
-			StartCursor:     startCursor,
-			EndCursor:       endCursor,
-		},
-		TotalCount: len(filtered),
-	}, nil
+	return len(s.events)
 }
 
 // GetPatient retrieves a patient by MRN.
@@ -409,37 +351,6 @@ func matchesPatientFilter(patient *model.Patient, filter *model.PatientFilter) b
 
 func sameDay(a, b time.Time) bool {
 	return a.Year() == b.Year() && a.Month() == b.Month() && a.Day() == b.Day()
-}
-
-func sortEvents(events []model.Event, orderBy *model.EventOrderBy) {
-	if orderBy == nil {
-		// Default: sort by timestamp descending
-		sort.Slice(events, func(i, j int) bool {
-			return events[i].GetTimestamp().After(events[j].GetTimestamp())
-		})
-		return
-	}
-
-	asc := orderBy.Direction == model.OrderDirectionAsc
-
-	sort.Slice(events, func(i, j int) bool {
-		var less bool
-		switch orderBy.Field {
-		case model.EventOrderFieldTimestamp:
-			less = events[i].GetTimestamp().Before(events[j].GetTimestamp())
-		case model.EventOrderFieldType:
-			less = string(events[i].GetType()) < string(events[j].GetType())
-		case model.EventOrderFieldSource:
-			less = events[i].GetSource() < events[j].GetSource()
-		default:
-			less = events[i].GetTimestamp().Before(events[j].GetTimestamp())
-		}
-
-		if asc {
-			return less
-		}
-		return !less
-	})
 }
 
 func encodeCursor(id string) string {
