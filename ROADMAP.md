@@ -1,6 +1,6 @@
 # fi-fhir Roadmap
 
-> Last Updated: 2026-11-29
+> Last Updated: 2026-12-01
 > Tier: 1 (see workspace AGENTS.md "Portfolio Tiers")
 > Tracking issue: https://gitlab.flexinfer.ai/libs/fi-fhir/-/issues/19
 > Completion spec: `.loom/20-product-spec-integration-engine-ide-completion.md`
@@ -582,6 +582,67 @@ the five Mills rows are `gl-19-22`, `gl-19-23`, `gl-19-24`,
 
 ## Now
 
+### Sprint 2026-12-01
+
+Eight merge requests landed through the merge train, each on a full
+merged-result proof. Three were session lanes, two were Mills rows rescued by
+hand, two were older merge requests brought up to date, and one was a fix
+the day forced. Each bullet below that this sprint closes is ticked in place
+further down; this list is the day's record.
+
+- [x] **Unblock CI: `cross-spawn` 7.0.6 → 7.1.2 in `ui/package-lock.json`** —
+  [MR !334](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/334) (`997a796b1`). A critical advisory
+  (GHSA-ghv9-86vm-4v8m) published that day failed `security:npm-audit-ui` on
+  every merge request that touches `ui/` and in every train proof. Three
+  lockfile lines; `npm audit fix` under npm 10 also strips the `libc` fields
+  a newer npm wrote, and those hunks were left out.
+- [x] **Planning notes under `.loom/` leave the repository** —
+  [MR !318](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/318) (`c3d1c4e67`), open since 2026-11-16.
+  Only `.loom/00-index.md` and `.loom/climb.yaml` stay tracked. Citations
+  such as `.loom/33` in this file, in code and in CI names are references to
+  local notes, not links. `make worklog-new` and `make decisions-new` still
+  work and write ignored files.
+- [x] **`fi_fhir_delivery_attempts_total` publishes all six outcomes at zero
+  (`internal/observability/metrics.go`)** —
+  [MR !310](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/310) (`14a5cfcbb`), open and conflicted since
+  2026-11-06. Adds the `delivery` summit to `.loom/climb.yaml`. Its old red
+  job was `TestOIDCAuthenticatorBoundsStalledJWKSFetch`, whose 40 ms client
+  timeout also covers OIDC discovery and can expire on a loaded runner
+  before the stalled fetch it means to exercise; that test is not fixed.
+- [x] **`ListDefinitions` pages by keyset** —
+  [MR !335](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/335) (`a28baf36d`, row
+  `bl-fifhir-list-definitions-keyset-paging-202612`).
+- [x] **REAL-check credentials load only where authoring is composed** —
+  [MR !336](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/336) (`fd8652131`, row
+  `bl-fifhir-definition-authoring-lazy-real-credentials-202612`, released
+  by Cody under the protected-path hold).
+- [x] **Preview run budget 60 s → 15 s (`ui/e2e/support.ts`)** —
+  [MR !331](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/331) (`8899ef22f`).
+- [x] **E1-1 proves STATIC → validated against a real mount
+  (`ui/e2e/mount-replica.ts`)** —
+  [MR !332](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/332) (`1e534fe72`).
+- [x] **Remove the `events`, `patientTimeline` and `eventStatistics` queries
+  (`internal/api/graphql/schema.graphql`)** —
+  [MR !333](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/333) (`8b5fb264d`).
+
+Both Mills rows were implemented and tested by the lane and then escalated
+three times each at `post_review_gate`: the gate's judge ran on an OpenAI
+account that had no credits left, so the rubric never graded either diff.
+Their branches were complete, so each was adopted unchanged as a merge
+request and reviewed in a session. The judge moved the same day to Claude
+Sonnet 5.5 on the Anthropic API (loom-core !3674, platform/gitops !1202).
+
+Two things about the lane that the day showed. A merge here costs about
+sixty to ninety minutes: a full train proof, and then `main`'s own full
+pipeline competing with the next proof for the same runners. Skipping
+`main`'s pipeline for a tree a train already proved was turned down on
+2026-10-31 because train proofs were hollow; they are real now, and the
+decision is worth taking again. And `ci-7900xtx` has host-wide stalls of
+2.5 to 10 seconds (two unrelated stacks on that host stalled within a
+millisecond of each other in a controlled comparison), which is enough to
+fail any end-to-end check that waits 10 seconds; `openIDE`'s default
+expectation in `ui/e2e/support.ts` is one.
+
 ### Sprint 2026-11-29
 
 Two tracks. Slice 5.1c-γ ran as one session, because every fix goes through
@@ -804,7 +865,20 @@ have landed).
   this item closed with the Connections program: `/api/auth/status` reports
   `controlPlane` and `connectionCatalog`, so "not configured on this
   deployment" is told apart from "forbidden".)
-- [ ] **Stream capture of real ADT feeds** — the v1 production kernel admits
+- [ ] **Stream capture of real ADT feeds** — scoped 2026-12-01, waiting on a
+  decision, not on engineering. The parser already has a tested
+  `UnknownSegments` tolerance and `compileToleranceV1` in
+  `internal/integration/processor/profile_compile.go` is the only gate that
+  refuses it (it refuses all four boolean tolerances, not only this one), so
+  the smallest change is a few lines plus tests. What has to be decided
+  first: turning it on means an admitted A01 silently drops NK1 and IN1
+  content from the canonical event and the FHIR delivery, which reverses the
+  v1 "no silent ignore" rule; whether it is a blanket tolerance or a named
+  segment allowlist; whether it is opt-in per profile or engine-wide; and
+  whether capture may store segments the capture redactor does not mask
+  (PD1, ROL, AL1, DG1, OBX, Z-segments). The refusal also hits HTTP ingress
+  and batch ingestion, not only stream capture, and the answer is `CR`, not
+  `AR`, in commit-acknowledgment mode. As written: the v1 production kernel admits
   only ADT^A01 frames with MSH/EVN/PID/PV1 (+NTE); a frame carrying NK1, IN1 or
   any other segment is answered `AR` and never durably accepted, so a stream
   capture of a typical ADT feed sits armed with nothing captured until it
@@ -856,9 +930,17 @@ have landed).
   (`767eb04cf`): the source, destination and definition editors report
   `ondirtychange` and the page publishes it through
   `setDraftState('/connections', …)`, so closing the tab asks once.
-- [ ] **Definition authoring follow-ups: `ListDefinitions` paging
+- [x] **Definition authoring follow-ups: `ListDefinitions` paging
   (`internal/integration/lifecycle/definitions.go`) and lazy batch-validator
-  credentials (`cmd/fi-fhir/definition_authoring_runtime.go`)** — two of the
+  credentials (`cmd/fi-fhir/definition_authoring_runtime.go`)** — closed
+  2026-12-01, all four done. `ListDefinitions` takes a keyset cursor and
+  `authoring.Service.List` reads pages of 500 until a short page; a tenant
+  with more than 5,000 definition revisions is `ErrTooManyDefinitions`, which
+  the resolver already refuses, never a short list
+  ([MR !335](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/335)). The REAL validator and its
+  credential load moved from construction into `bind`, which `serve` calls
+  only where it composes authoring; a credential error still fails startup
+  there ([MR !336](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/336)). As written: two of the
   four are left. `lifecycle.ListDefinitions` refuses a limit above 500 and
   has no paging, and `authoring.Service.List` asks for exactly 500, so a
   tenant's 501st snapshot is silently absent (no tenant is near that);
@@ -871,7 +953,19 @@ have landed).
   "not among the chosen destinations" problem since the !268 review fixes
   (`1f879283f`) and the old wording reaches only `lifecycle seed`, where
   `--destination` is the flag.
-- [ ] **E1-1 cannot assert STATIC → validated** — the operator-bundle stack
+- [x] **E1-1 cannot assert STATIC → validated** — closed 2026-12-01 by
+  [MR !332](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/332) (`1e534fe72`). E1-1 keeps its first
+  STATIC check and its `SOURCE_NOT_MOUNTED` result as the negative control,
+  then starts a short-lived second `fi-fhir serve` that mounts the MLLP
+  revision the test compiled (`ui/e2e/mount-replica.ts`), waits for an
+  observation row carrying that digest whose replica id ends in the child's
+  pid, and records STATIC again: `VALIDATION_STATIC, SOURCE_MOUNTED`, state
+  `validated`. The bundle API still mounts nothing, so checks 8 and 9 hold.
+  The old assertions on `VALIDATION_STATIC` and `VALIDATION_SKIPPED` were
+  hollow (the section's note text always names both codes); the test now
+  reads the recorded Codes row. `serve` does start with an MLLP definition
+  that is not yet deployed, which is what makes this possible. As written:
+  the operator-bundle stack
   mounts no compiled catalog revision (its HTTP ingress side processes bind
   the golden registry's `adt-east`, whose digest is no catalog revision, and
   checks 8 and 9 pin "no adapter" on the bundle replica), so E1-1 records
@@ -984,8 +1078,18 @@ have landed).
   guard. As written, from !253's verification notes: a preview run committed
   about 25 store round trips, which is why the e2e budgets tracked host
   load.
-- [ ] **Tighten the `ui/e2e` preview budgets (`ui/e2e/support.ts`
-  `previewOnSessionStream`, `expectPreviewComplete`)** — the 10 s stream-open
+- [x] **Tighten the `ui/e2e` preview budgets (`ui/e2e/support.ts`
+  `previewOnSessionStream`, `expectPreviewComplete`)** — closed 2026-12-01 by
+  [MR !331](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/331) (`8899ef22f`). Measured over the 31
+  `test:ui-e2e` jobs of 2026-11-16 to 11-30, 62 samples per wait, from the
+  Playwright report's step timings: stream open median 89 ms and maximum
+  370 ms, run median 48 ms and maximum 420 ms. `PREVIEW_RUN_TIMEOUT` is 15 s,
+  sized on the one saturation on record (about 3 s per committed round
+  trip) and not on the idle maximum. `PREVIEW_STREAM_OPEN_TIMEOUT` stays at
+  10 s, because the client itself gives the stream 5 s after two mutations
+  answer. The gitops one-retry rule for this job masked one real test race
+  (since fixed) and one unexplained polling miss in that window, and no
+  Preview timeout. As written: the 10 s stream-open
   and 60 s run budgets were sized for the 25-round-trip run that no longer
   exists; measure a week of `test:ui-e2e` traces first, then lower them and
   reconsider the gitops one-retry rule for this job.
@@ -1106,8 +1210,17 @@ have landed).
   configuration-plane spec below.
 - [ ] **Retire the legacy event GraphQL fields** — step one, `@deprecated`
   on the three caller-less query fields, merged 2026-11-29 as [MR !326](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/326).
-  Left: `eventStream` (still subscribed by `RuntimeOutputPanel.svelte`) and
-  the removal itself.
+  Step two, their removal, merged 2026-12-01 as
+  [MR !333](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/333) (`8b5fb264d`): the three root fields,
+  the ten schema types only they used, their resolvers and the two
+  projection read methods are gone, and `clinicalReadCapability` in
+  `internal/api/graphql/capabilities.go` now uses `patients` as its
+  representative field (same `clinicalRead` role). Left: `eventStream`
+  (still referenced by `RuntimeOutputPanel.svelte` and the HL7 intake Live
+  events panel); `store.QueryEvents`, unreachable from GraphQL but still
+  used by `resolvers/legacy_containment_test.go`; and the timeline and
+  statistics projections that `projections.Service` still runs with no
+  reader, which `projectionStatus` reports by name.
   `events`,
   `patientTimeline` and `eventStatistics` have no IDE caller since
   [MR !269](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/269); `eventStream` is referenced only by HL7 intake's **Live events**
@@ -1145,7 +1258,21 @@ have landed).
   `legacy-workloads-unrestricted`, which the manifest itself calls a
   follow-up), and the docs sync-check token for flexinfer-site.
 - [ ] 5.2 SMART Backend Services and Bulk Data 3.0.0; 5.3 extension and
-  compatibility contract.
+  compatibility contract. 5.2 was scoped on 2026-12-01 and waits on a
+  recorded decision about which role fi-fhir plays; the existing documents
+  do not settle it (golden journey 6 reads client-side, the superseded
+  product spec describes a `$export` server). The recommendation is the
+  client role for both: a SMART Backend Services client on the `fhir`
+  destination (`internal/integration/destination/transport.go` resolves a
+  static bearer today), then a Bulk Data export client as a batch source.
+  Three facts shape it. No official suite targets Bulk Data 3.0.0 (Inferno's
+  export suites stop at 2.0.0), so "applicable official test suites pass"
+  cannot be met as written for Bulk. The durable path admits only HL7v2
+  (`internal/integration/processor/message_processor.go`), so a Bulk client
+  that produces canonical events means opening the processor to FHIR input.
+  And the proposed first slice is a kill-test of the proof itself: whether
+  the Inferno client suites can run headless and offline in CI against a
+  stub, which is not confirmed.
 - [ ] Phase 6 release evidence: budget 7 on Kubernetes 1.36, all six golden
   journeys on the supported deployment profile, no open P0/P1.
 
