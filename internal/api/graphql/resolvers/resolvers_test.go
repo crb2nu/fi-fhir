@@ -431,24 +431,16 @@ func TestQueryResolver_ProjectionStatus(t *testing.T) {
 	if statuses == nil {
 		t.Fatal("Expected non-nil projection statuses")
 	}
-	// Should have 3 projections: patient_timeline, event_statistics, active_encounters
-	if len(statuses) != 3 {
-		t.Errorf("Expected 3 projection statuses, got %d", len(statuses))
+	// The GraphQL service runs only active_encounters; patient_timeline and
+	// event_statistics belong to the CLI's projection commands.
+	if len(statuses) != 1 {
+		t.Fatalf("Expected 1 projection status, got %d: %+v", len(statuses), statuses)
 	}
-
-	// Verify projection names
-	names := make(map[string]bool)
-	for _, s := range statuses {
-		names[s.Name] = true
-		if s.Status != "running" {
-			t.Errorf("Expected status 'running' for projection '%s', got '%s'", s.Name, s.Status)
-		}
+	if statuses[0].Name != "active_encounters" {
+		t.Errorf("Expected projection 'active_encounters', got '%s'", statuses[0].Name)
 	}
-	expectedNames := []string{"patient_timeline", "event_statistics", "active_encounters"}
-	for _, name := range expectedNames {
-		if !names[name] {
-			t.Errorf("Expected projection '%s' not found in statuses", name)
-		}
+	if statuses[0].Status != "running" {
+		t.Errorf("Expected status 'running', got '%s'", statuses[0].Status)
 	}
 }
 
