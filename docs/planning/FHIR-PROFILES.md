@@ -125,7 +125,7 @@ tables below have not been re-verified against it. See the notice at the top.
   },
   "identifier": [
     {
-      "system": "http://hospital.example.org/mrn",
+      "system": "urn:fi-fhir:source:main-hospital-adt",
       "value": "123456"
     }
   ],
@@ -162,6 +162,12 @@ tables below have not been re-verified against it. See the notice at the top.
   ]
 }
 ```
+
+An MRN with no assigning authority is emitted under the deployment-owned source
+namespace `urn:fi-fhir:source:<source>` (here a source named `main-hospital-adt`),
+the same system the durable `fhir` transport keys the Patient's conditional update
+on. A profile that maps the assigning authority, or a configured
+`IdentifierSystemMap["MR"]`, supplies a real system instead.
 
 ### US Core Observation (Lab Result)
 

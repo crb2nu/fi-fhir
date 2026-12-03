@@ -73,12 +73,12 @@ and a reader could reasonably infer more than is true:
   `validator_cli.jar` 6.10.4 (Option A, Slice 5.1c-β) validates the mapper
   fixtures and the delivered Bundles offline in CI — invariants, slicing,
   datatype rules and local code-system membership included, external
-  terminology not — and holds every finding to an exact-equality ledger that
-  still records one error after Slice 5.1c-γ and its lab report-time
-  follow-up (2026-11-29), down from 28: the mapper's built-in example MRN
-  system. It does not close item 7 of the
-  evidence list below: the FHIR ledger is not clean, and SMART App Launch and
-  Bulk Data have no evidence at all.
+  terminology not — and holds every finding to an exact-equality ledger. It
+  records no error since the default MRN system was decided (2026-12-03),
+  down from 28 before Slice 5.1c-γ: the last one was the mapper's built-in
+  example MRN system, which is gone. It does not close item 7 of the
+  evidence list below: the FHIR ledger still holds its warnings, and SMART
+  App Launch and Bulk Data have no evidence at all.
 
 The alternative — pinning all constants to `|9.0.0` and requiring an exact match —
 was rejected in 5.1a. Without a package-resolution step a pinned constant asserts
@@ -98,7 +98,7 @@ that violated base R4 as well as US Core. The empty ledger is still held to
 exact equality by `make fhir-structural`, so a violation that reappears fails
 the build, and the official validator independently reports no cardinality
 finding on the same fixtures. That is cardinality only: the official
-validator's ledger still records one error of another kind
+validator's ledger records no error, but it is not empty
 (`docs/planning/FHIR-CONFORMANCE-MATRIX.md` §5.2). A reader sizing up this row
 should read §5.1 and §5.2 before quoting the standards row.
 
