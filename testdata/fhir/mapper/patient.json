@@ -43,7 +43,7 @@
   ],
   "identifier": [
     {
-      "system": "http://hospital.example.org/mrn",
+      "system": "urn:fi-fhir:source:main-hospital-adt",
       "value": "MRN-000123",
       "type": {
         "coding": [

@@ -172,6 +172,9 @@ func TestUSCoreMapper_SourceAssignedIdentifiersCarryTheSourceSystem(t *testing.T
 	t.Run("a system the source supplied, or the type's configured one, wins", func(t *testing.T) {
 		mapper := NewUSCoreMapper()
 		mapper.Source = "main-hospital-adt"
+		// NewUSCoreMapper configures no MR system; a deployment that knows its
+		// MRN system configures it, and that entry wins over the source namespace.
+		mapper.IdentifierSystemMap["MR"] = "urn:oid:2.16.840.1.113883.19.5"
 		encounter := mapper.MapEncounter(&events.Encounter{Identifiers: events.IdentifierSet{
 			Identifiers: []events.Identifier{
 				{System: "urn:oid:1.2.3", Value: "A1"},
@@ -185,7 +188,7 @@ func TestUSCoreMapper_SourceAssignedIdentifiersCarryTheSourceSystem(t *testing.T
 		}
 		want := []string{
 			"urn:oid:1.2.3|A1",
-			"http://hospital.example.org/mrn|M1",
+			"urn:oid:2.16.840.1.113883.19.5|M1",
 			"urn:fi-fhir:source:main-hospital-adt|V1",
 		}
 		if strings.Join(got, ",") != strings.Join(want, ",") {

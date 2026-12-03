@@ -578,8 +578,29 @@ It is part of the Patient's conditional-update key
 on a server that already holds them; that is a decision with a migration, and
 it stays a ledger row until it is made.
 
+**Default MRN system decided (2026-12-03): 1 error to 0.** An `MR`
+identifier with no assigning authority, and the `Patient.MRN` convenience
+field the mapper backfills as one, are now qualified under the source
+namespace `urn:fi-fhir:source:<source>`, like every other bare
+source-assigned identifier; with no source they carry no system.
+`NewUSCoreMapper` no longer configures `MR` at all, so the example URL is a
+default nowhere, and a deployment that knows its MRN system still sets it
+through the profile's assigning-authority map or its own
+`IdentifierSystemMap["MR"]`. The ledger after it: **113 findings, 0 errors**
+(mapper fixtures 0/53/24, delivered Bundles 0/29/7); the one row removed is
+the example-URL error on `mapper/patient.json`, and no row was added. The
+paragraph above was wrong about the key: `fhirout` never keyed a Patient on
+the mapper's default. `patientIdentifier` qualifies a bare MRN under the
+source namespace itself, so the conditional-update key was already
+`urn:fi-fhir:source:<source>|<mrn>`, and `ensureIdentifier`, finding the
+mapper's identifier under a different system, appended the key as a second
+identifier. Every delivered Patient with a bare MRN therefore carried it
+twice. It now carries it once, under the key, and the key is unchanged
+(`TestUSCoreMapper_BareMRNIsKeyedUnderTheSourceNamespace`).
+
 **What is still not certified.** This is evidence, not a certificate, and the
-ledger is not a pass: it records one error and holds it still. No terminology
+ledger is not a pass: it records no error now, but it holds every warning and
+information row still, and it is only as wide as its inputs. No terminology
 server — external code-system and value-set membership is unchecked by design.
 Only the outbound surface (§6 stays out of scope), and only the resources the
 mapper fixtures and the 11 projectable event types produce. SMART App Launch
