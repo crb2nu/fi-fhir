@@ -96,10 +96,15 @@ test('3. an Integration Session stream opens; Verification says admissions are n
   // listened on that open stream for the whole run (expectPreviewComplete).
   await expectPreviewComplete(page, testInfo);
 
+  // HL7 intake has no Live events tab: the legacy eventStream subscription it
+  // tailed is gone from the schema. The results tabs it keeps still render.
+  await expect(page.getByRole('tab', { name: /^Process/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Live events/ })).toHaveCount(0);
+
   // Verification (/events) has no Live tab since .loom/42 E-2: admissions are
   // read from the durable tables, and the page says in one sentence that they
-  // are not streamed and where a session's run stream is. It never subscribes
-  // to eventStream, a root the SSE allowlist refuses by design.
+  // are not streamed and where a session's run stream is. No page selects the
+  // removed eventStream root.
   await openIDE(page, '/events');
   await expect(page.getByTestId('verification-not-streamed')).toContainText('not streamed');
   await expect(page.getByRole('tab', { name: /Live/ })).toHaveCount(0);

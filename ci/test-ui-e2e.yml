@@ -16,8 +16,8 @@
 #                          operator Messages list with no pre-flight and no
 #                          "forbidden"; an Integration Session SSE stream
 #                          answering 200 text/event-stream and the run panel
-#                          listening within 10 s, while Events → Live Stream
-#                          shows streaming-unavailable[data-stream=eventStream];
+#                          listening within 10 s, while HL7 intake has no
+#                          Live events tab and no page selects eventStream;
 #                          Copilot "not configured"; no phantom Problems badge,
 #                          no Platform indicator
 #   missing-operator-role  negative control 6a — operator-preflight naming

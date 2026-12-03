@@ -414,7 +414,7 @@ func TestAuthCapabilitySubscriptionsAreTheTransportAllowlist(t *testing.T) {
 	}{
 		{"integrationSessionEvents", `subscription S { integrationSessionEvents(sessionId: "s") { id } }`},
 		{"sessionRunEvents", `subscription S { sessionRunEvents(runId: "r") { id } }`},
-		{"eventStream", `subscription S { eventStream { id } }`},
+		{"patientEvents", `subscription S { patientEvents(mrn: "m") { id } }`},
 		{"workflowEvents", `subscription S { workflowEvents { id } }`},
 		{"debugStepEvent", `subscription S { debugStepEvent(sessionId: "d") { id } }`},
 	} {

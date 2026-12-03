@@ -5,8 +5,8 @@
  * stream only when Integration Session streaming is on
  * (`FI_FHIR_INTEGRATION_SESSION_ENABLED`; otherwise HTTP 404), and even then
  * only for the allowlisted roots `integrationSessionEvents` and
- * `sessionRunEvents` — `eventStream`, `workflowEvents` and `debugStepEvent`
- * are refused by design. The refusal arrives as HTTP 200 `text/event-stream`
+ * `sessionRunEvents` — `workflowEvents` and `debugStepEvent` are refused by
+ * design. The refusal arrives as HTTP 200 `text/event-stream`
  * whose `next` event carries
  * `{"errors":[{"message":"GraphQL operation forbidden","extensions":{"code":"FORBIDDEN"}}]}`:
  * the transport builds "GraphQL stream operation forbidden", but the server's
@@ -27,7 +27,6 @@ import { derived, get, writable, type Readable } from 'svelte/store';
 import { accessCapabilities, type AccessCapabilityState } from './accessCapabilities';
 
 export type StreamRoot =
-  | 'eventStream'
   | 'workflowEvents'
   | 'debugStepEvent'
   | 'integrationSessionEvents'

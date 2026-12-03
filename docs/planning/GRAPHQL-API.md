@@ -303,8 +303,8 @@ the handler serves.
 | `capabilities.definitionAuthoring` | The deployment composed the definition editor: lifecycle catalog, connection catalog, static registry resolver (.loom/42 E-1). `missingRoles.definitionAuthoring` names the roles its writes need |
 
 The stream accepts only `integrationSessionEvents` and `sessionRunEvents`, so
-`eventStream`, `workflowEvents`, `patientEvents`, `liveParseStream`, and
-`debugStepEvent` never appear in `subscriptions`: the SSE transport refuses them
+`workflowEvents`, `patientEvents`, `liveParseStream`, and `debugStepEvent`
+never appear in `subscriptions`: the SSE transport refuses them
 even with streaming on, because re-enabling them needs the separate bounded
 transport design described under [WebSocket](#websocket).
 
@@ -450,8 +450,12 @@ returned (`EventConnection`, `EventEdge`, `EventOrderBy`, `EventOrderField`,
 canonical-event queries (`operatorCanonicalEvents`,
 `operatorAdmissionStatistics`) instead.
 
-`eventStream` and `event(id:)` remain: the IDE runtime output panel still
-subscribes to `eventStream`, and `event(id:)` is outside this step.
+The `eventStream` subscription and its `EventFilter` input have also been
+removed. Its last readers were HL7 intake's Live events tab and the IDE runtime
+output panel's fallback when no workflow draft is named; on `serve` both only
+ever showed the streaming-unavailable state, because the SSE allowlist refuses
+the root. The runtime output panel now follows `workflowEvents` for the named
+draft only. `event(id:)` remains and is outside this step.
 
 ## Verification
 

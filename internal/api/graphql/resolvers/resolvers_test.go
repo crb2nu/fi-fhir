@@ -271,42 +271,6 @@ func TestMutationResolver_TriggerWorkflow_NoEngine(t *testing.T) {
 	}
 }
 
-func TestSubscriptionResolver_EventStream(t *testing.T) {
-	memStore := store.NewMemoryStore()
-	resolver := NewResolver(WithStore(memStore))
-	subscriptionResolver := &subscriptionResolver{resolver}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	// Subscribe to all events
-	eventCh, err := subscriptionResolver.EventStream(ctx, nil)
-	if err != nil {
-		t.Fatalf("EventStream failed: %v", err)
-	}
-
-	// Submit an event
-	event := &model.LabResultEvent{
-		BaseEventFields: model.BaseEventFields{
-			ID:        "sub-test",
-			Type:      model.EventTypeLabResult,
-			Timestamp: time.Now(),
-			Source:    "test",
-		},
-	}
-	memStore.SaveEvent(ctx, event)
-
-	// Wait for event
-	select {
-	case received := <-eventCh:
-		if received.GetID() != "sub-test" {
-			t.Errorf("Expected event ID 'sub-test', got '%s'", received.GetID())
-		}
-	case <-time.After(time.Second):
-		t.Error("Timeout waiting for subscribed event")
-	}
-}
-
 func TestSubscriptionResolver_PatientEvents(t *testing.T) {
 	memStore := store.NewMemoryStore()
 	resolver := NewResolver(WithStore(memStore))

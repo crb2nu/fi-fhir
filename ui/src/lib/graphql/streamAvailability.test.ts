@@ -81,12 +81,12 @@ describe('classifyStreamError', () => {
 describe('resolveStreamStatus', () => {
   it('is unknown while capabilities are unknown (old two-key status)', () => {
     const state = parseAuthStatus({ authenticated: true, authVia: 'network' });
-    expect(resolveStreamStatus(state, {}, 'eventStream')).toEqual({ availability: 'unknown' });
+    expect(resolveStreamStatus(state, {}, 'workflowEvents')).toEqual({ availability: 'unknown' });
   });
 
   it('is unavailable for every root when the API has streaming off', () => {
     const state = parseAuthStatus(status({ streaming: false, subscriptions: [] }));
-    for (const root of ['eventStream', 'integrationSessionEvents'] as const) {
+    for (const root of ['workflowEvents', 'integrationSessionEvents'] as const) {
       expect(resolveStreamStatus(state, {}, root)).toEqual({
         availability: 'unavailable',
         reason: 'streaming-off'
@@ -109,7 +109,7 @@ describe('resolveStreamStatus', () => {
 
   it('is unknown when streaming is on but the list was not reported', () => {
     const state = parseAuthStatus(status({ streaming: true }));
-    expect(resolveStreamStatus(state, {}, 'eventStream')).toEqual({ availability: 'unknown' });
+    expect(resolveStreamStatus(state, {}, 'workflowEvents')).toEqual({ availability: 'unknown' });
   });
 
   it('lets an observed failure override a stale "available" status', () => {
@@ -124,21 +124,21 @@ describe('resolveStreamStatus', () => {
 
 describe('streamStatus store', () => {
   it('flips a root to unavailable when a stream answers 404', () => {
-    const eventStream = streamStatus('eventStream');
-    expect(get(eventStream)).toEqual({ availability: 'unknown' });
-    expect(canAttemptStream('eventStream')).toBe(true);
-
-    expect(noteStreamError('eventStream', new Error('GraphQL stream HTTP 404'))).toBe(true);
-
-    expect(get(eventStream)).toEqual({ availability: 'unavailable', reason: 'streaming-off' });
-    expect(canAttemptStream('eventStream')).toBe(false);
-    // Other roots are untouched by one root's failure.
+    const workflowFeed = streamStatus('workflowEvents');
+    expect(get(workflowFeed)).toEqual({ availability: 'unknown' });
     expect(canAttemptStream('workflowEvents')).toBe(true);
+
+    expect(noteStreamError('workflowEvents', new Error('GraphQL stream HTTP 404'))).toBe(true);
+
+    expect(get(workflowFeed)).toEqual({ availability: 'unavailable', reason: 'streaming-off' });
+    expect(canAttemptStream('workflowEvents')).toBe(false);
+    // Other roots are untouched by one root's failure.
+    expect(canAttemptStream('debugStepEvent')).toBe(true);
   });
 
   it('does not mark a root for an ordinary error', () => {
-    expect(noteStreamError('eventStream', new Error('Failed to fetch'))).toBe(false);
-    expect(canAttemptStream('eventStream')).toBe(true);
+    expect(noteStreamError('workflowEvents', new Error('Failed to fetch'))).toBe(false);
+    expect(canAttemptStream('workflowEvents')).toBe(true);
   });
 
   it('follows the capabilities the gate records', () => {
@@ -160,23 +160,25 @@ describe('streamStatus store', () => {
         })
       )
     );
-    const document = parse('subscription Legacy { eventStream { id } }') as unknown as TypedDocumentNode<
-      { eventStream: { id: string } },
+    const document = parse(
+      'subscription Legacy { workflowEvents(workflowName: "w") { workflow } }'
+    ) as unknown as TypedDocumentNode<
+      { workflowEvents: { workflow: string } },
       Record<string, never>
     >;
     const onError = vi.fn();
-    expect(canAttemptStream('eventStream')).toBe(true);
+    expect(canAttemptStream('workflowEvents')).toBe(true);
 
     subscribe(document, {}, { onData: vi.fn(), onError });
     await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
 
     const error = onError.mock.calls[0]![0] as Error;
     expect(error.message).toBe('GraphQL operation forbidden');
-    expect(noteStreamError('eventStream', error)).toBe(true);
-    expect(get(streamStatus('eventStream'))).toEqual({
+    expect(noteStreamError('workflowEvents', error)).toBe(true);
+    expect(get(streamStatus('workflowEvents'))).toEqual({
       availability: 'unavailable',
       reason: 'not-allowlisted'
     });
-    expect(canAttemptStream('eventStream')).toBe(false);
+    expect(canAttemptStream('workflowEvents')).toBe(false);
   });
 });

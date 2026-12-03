@@ -154,8 +154,8 @@ func isIntegrationSessionStream(ctx context.Context) bool {
 }
 
 // integrationSessionStreamRoots is the complete set of subscription root
-// fields the SSE transport accepts. Every other subscription (eventStream,
-// workflowEvents, debugStepEvent, ...) is refused on the stream even when
+// fields the SSE transport accepts. Every other subscription (workflowEvents,
+// patientEvents, debugStepEvent, ...) is refused on the stream even when
 // streaming is on. /api/auth/status reports this list, filtered by the
 // caller's roles, so it is the one place the allowlist is spelled.
 var integrationSessionStreamRoots = []string{"integrationSessionEvents", "sessionRunEvents"}

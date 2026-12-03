@@ -73,15 +73,16 @@ func TestTransportGateRoleMapShape(t *testing.T) {
 	// five authoring writes). Session summaries add one compatibility read.
 	// integrationRegistryOmissions adds one fine-grained definition read.
 	// Removing the legacy events, patientTimeline and eventStatistics queries
-	// took three clinical reads out of the fine-grained bucket.
-	if total != 154 {
-		t.Errorf("mapped root fields = %d, want 154", total)
+	// took three clinical reads out of the fine-grained bucket. Removing the
+	// legacy eventStream subscription took one out of the compatibility bucket.
+	if total != 153 {
+		t.Errorf("mapped root fields = %d, want 153", total)
 	}
 	if fineGrained != 48 {
 		t.Errorf("fine-grained root fields = %d, want 48", fineGrained)
 	}
-	if compatibility != 106 {
-		t.Errorf("compatibility-bucket root fields = %d, want 106", compatibility)
+	if compatibility != 105 {
+		t.Errorf("compatibility-bucket root fields = %d, want 105", compatibility)
 	}
 	if total != fineGrained+compatibility {
 		t.Fatalf("buckets do not partition the surface: %d + %d != %d", fineGrained, compatibility, total)

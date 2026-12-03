@@ -1770,7 +1770,6 @@ type ComplexityRoot struct {
 
 	Subscription struct {
 		DebugStepEvent           func(childComplexity int, sessionID string) int
-		EventStream              func(childComplexity int, filter *model.EventFilter) int
 		IntegrationSessionEvents func(childComplexity int, sessionID string) int
 		LiveParseStream          func(childComplexity int, input model.LiveParseInput) int
 		PatientEvents            func(childComplexity int, mrn string) int
@@ -2164,7 +2163,6 @@ type SessionSampleResolver interface {
 	RedactedPayload(ctx context.Context, obj *model.SessionSample) (*string, error)
 }
 type SubscriptionResolver interface {
-	EventStream(ctx context.Context, filter *model.EventFilter) (<-chan model.Event, error)
 	WorkflowEvents(ctx context.Context, workflowName string) (<-chan *model.WorkflowEventNotification, error)
 	PatientEvents(ctx context.Context, mrn string) (<-chan model.Event, error)
 	IntegrationSessionEvents(ctx context.Context, sessionID string) (<-chan *model.IntegrationSessionEvent, error)
@@ -10391,17 +10389,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Subscription.DebugStepEvent(childComplexity, args["sessionId"].(string)), true
-	case "Subscription.eventStream":
-		if e.complexity.Subscription.EventStream == nil {
-			break
-		}
-
-		args, err := ec.field_Subscription_eventStream_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Subscription.EventStream(childComplexity, args["filter"].(*model.EventFilter)), true
 	case "Subscription.integrationSessionEvents":
 		if e.complexity.Subscription.IntegrationSessionEvents == nil {
 			break
@@ -11426,7 +11413,6 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputCreateWorkflowDefinitionInput,
 		ec.unmarshalInputDryRunWorkflowInput,
 		ec.unmarshalInputEventClassificationRuleInput,
-		ec.unmarshalInputEventFilter,
 		ec.unmarshalInputExplainWorkflowInput,
 		ec.unmarshalInputExportIntegrationBundleInput,
 		ec.unmarshalInputExtractEntitiesInput,
@@ -13359,17 +13345,6 @@ func (ec *executionContext) field_Subscription_debugStepEvent_args(ctx context.C
 		return nil, err
 	}
 	args["sessionId"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Subscription_eventStream_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter", ec.unmarshalOEventFilter2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventFilter)
-	if err != nil {
-		return nil, err
-	}
-	args["filter"] = arg0
 	return args, nil
 }
 
@@ -56408,47 +56383,6 @@ func (ec *executionContext) fieldContext_SubmitResult_workflowResults(_ context.
 	return fc, nil
 }
 
-func (ec *executionContext) _Subscription_eventStream(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
-	return graphql.ResolveFieldStream(
-		ctx,
-		ec.OperationContext,
-		field,
-		ec.fieldContext_Subscription_eventStream,
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Subscription().EventStream(ctx, fc.Args["filter"].(*model.EventFilter))
-		},
-		nil,
-		ec.marshalNEvent2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEvent,
-		true,
-		true,
-	)
-}
-
-func (ec *executionContext) fieldContext_Subscription_eventStream(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Subscription",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("FieldContext.Child cannot be called on type INTERFACE")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Subscription_eventStream_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Subscription_workflowEvents(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
 	return graphql.ResolveFieldStream(
 		ctx,
@@ -63864,68 +63798,6 @@ func (ec *executionContext) unmarshalInputEventClassificationRuleInput(ctx conte
 				return it, err
 			}
 			it.Priority = data
-		}
-	}
-
-	return it, nil
-}
-
-func (ec *executionContext) unmarshalInputEventFilter(ctx context.Context, obj any) (model.EventFilter, error) {
-	var it model.EventFilter
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"types", "sources", "patientMrn", "fromTimestamp", "toTimestamp", "correlationId"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "types":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("types"))
-			data, err := ec.unmarshalOEventType2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventTypeᚄ(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Types = data
-		case "sources":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sources"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Sources = data
-		case "patientMrn":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("patientMrn"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.PatientMrn = data
-		case "fromTimestamp":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("fromTimestamp"))
-			data, err := ec.unmarshalODateTime2ᚖtimeᚐTime(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.FromTimestamp = data
-		case "toTimestamp":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("toTimestamp"))
-			data, err := ec.unmarshalODateTime2ᚖtimeᚐTime(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ToTimestamp = data
-		case "correlationId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("correlationId"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.CorrelationID = data
 		}
 	}
 
@@ -79833,8 +79705,6 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 	}
 
 	switch fields[0].Name {
-	case "eventStream":
-		return ec._Subscription_eventStream(ctx, fields[0])
 	case "workflowEvents":
 		return ec._Subscription_workflowEvents(ctx, fields[0])
 	case "patientEvents":
@@ -88487,79 +88357,6 @@ func (ec *executionContext) unmarshalOEventClassificationRuleInput2ᚕgitlabᚗf
 		}
 	}
 	return res, nil
-}
-
-func (ec *executionContext) unmarshalOEventFilter2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventFilter(ctx context.Context, v any) (*model.EventFilter, error) {
-	if v == nil {
-		return nil, nil
-	}
-	res, err := ec.unmarshalInputEventFilter(ctx, v)
-	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) unmarshalOEventType2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventTypeᚄ(ctx context.Context, v any) ([]model.EventType, error) {
-	if v == nil {
-		return nil, nil
-	}
-	var vSlice []any
-	vSlice = graphql.CoerceList(v)
-	var err error
-	res := make([]model.EventType, len(vSlice))
-	for i := range vSlice {
-		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNEventType2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventType(ctx, vSlice[i])
-		if err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
-}
-
-func (ec *executionContext) marshalOEventType2ᚕgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventTypeᚄ(ctx context.Context, sel ast.SelectionSet, v []model.EventType) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNEventType2gitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventType(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
 }
 
 func (ec *executionContext) unmarshalOEventType2ᚖgitlabᚗflexinferᚗaiᚋlibsᚋfiᚑfhirᚋinternalᚋapiᚋgraphqlᚋmodelᚐEventType(ctx context.Context, v any) (*model.EventType, error) {

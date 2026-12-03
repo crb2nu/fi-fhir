@@ -11,15 +11,15 @@ import StreamingUnavailable from './StreamingUnavailable.svelte';
 describe('StreamingUnavailable', () => {
   it('keeps the gate contract on its root', () => {
     render(StreamingUnavailable, {
-      props: { root: 'eventStream', subject: 'the event stream', reason: 'not-allowlisted' }
+      props: { root: 'workflowEvents', subject: 'the workflow feed', reason: 'not-allowlisted' }
     });
 
     const state = screen.getByTestId('streaming-unavailable');
     expect(state).toHaveAttribute('role', 'status');
-    expect(state).toHaveAttribute('data-stream', 'eventStream');
+    expect(state).toHaveAttribute('data-stream', 'workflowEvents');
     expect(state).toHaveAttribute('data-reason', 'not-allowlisted');
     expect(state).toHaveTextContent(
-      'Live streaming for the event stream is not available on this deployment'
+      'Live streaming for the workflow feed is not available on this deployment'
     );
     expect(state).toHaveTextContent('integrationSessionEvents');
     expect(state).toHaveTextContent('Integration Session runs stream in HL7 intake');
