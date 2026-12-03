@@ -144,6 +144,9 @@ func marshalToleranceNode(c *ToleranceConfig) *yaml.Node {
 	addBool(n, "extra_components", c.ExtraComponents)
 	addBool(n, "unknown_segments", c.UnknownSegments)
 	addBool(n, "non_standard_delimiters", c.NonStandardDelimiters)
+	if len(c.IgnoredSegments) > 0 {
+		addStringSeq(n, "ignored_segments", c.IgnoredSegments)
+	}
 	return n
 }
 
