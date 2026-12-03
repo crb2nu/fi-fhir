@@ -25,7 +25,10 @@
 #   * Never skipped: build:docker, build:docker-ui and their trivy image scans
 #     (they build and scan the images deploy:docker* publish for Flux),
 #     deploy:*, mirror:github, radar-scan, test:benchmark,
-#     test:benchmark-durable, test:performance-profile, release:* (tags).
+#     test:benchmark-durable, test:performance-profile, release:* (tags),
+#     and every security:* job (Cody, 2026-12-03: trivy, govulncheck and
+#     npm audit read advisory databases that change daily, so the same tree
+#     can scan differently an hour later).
 #
 # Kill switch: set CI_VALIDATED_TREE_SKIP=false as a project CI/CD variable
 # (or a pipeline variable). One full run on demand: start a pipeline for main

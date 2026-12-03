@@ -1766,7 +1766,6 @@ security:govulncheck:
     KUBERNETES_MEMORY_LIMIT: "6Gi"
     GOMEMLIMIT: "5GiB"
   script:
-    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - go install golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}
     - govulncheck ./cmd/... ./internal/... ./pkg/... ./scripts/...
@@ -1792,7 +1791,6 @@ security:gosec:
   # Rollback: set allow_failure: true per-job if pipeline-wide incident occurs (file incident ticket).
   # Exclusions mirror .golangci.yml gosec settings to avoid false-positive blocks.
   script:
-    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - go install github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}
     # Report all findings to SARIF for GitLab security dashboard (always succeeds)
@@ -1836,7 +1834,6 @@ security:trivy:
     name: ${DOCKERHUB_CACHE_PREFIX}/aquasec/trivy:${TRIVY_VERSION}
     entrypoint: [""]
   script:
-    - . scripts/ci/validated_tree_gate.sh
     # Preserve all HIGH/CRITICAL vulnerability and secret findings for review.
     - trivy fs --scanners vuln,secret --skip-dirs .tmp --skip-dirs .go --skip-dirs .cache --skip-dirs ui/.npm --skip-dirs sdk/typescript/.npm --exit-code 0 --severity HIGH,CRITICAL --format sarif -o trivy-report.sarif .
     # Required gates: no CRITICAL dependency finding and no detected HIGH/CRITICAL secret.
@@ -1868,7 +1865,6 @@ security:npm-audit-ui:
       - ui/.npm/
     policy: pull
   script:
-    - . scripts/ci/validated_tree_gate.sh
     - cd ui
     - npm ci --no-audit --no-fund
     # Preserve the complete report, then propagate the HIGH/CRITICAL gate exit.
@@ -1897,7 +1893,6 @@ security:npm-audit-sdk:
       - sdk/typescript/.npm/
     policy: pull
   script:
-    - . scripts/ci/validated_tree_gate.sh
     - cd sdk/typescript
     - npm config set cache "${CI_PROJECT_DIR}/sdk/typescript/.npm" --global
     - npm ci --no-audit --no-fund
@@ -1952,7 +1947,6 @@ security:license-check:
   <<: *go-image
   <<: *go-cache-pull
   script:
-    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - go install github.com/google/go-licenses@${GO_LICENSES_VERSION}
     - |

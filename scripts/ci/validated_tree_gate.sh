@@ -14,7 +14,9 @@
 # Never source this from a job the train does not run (deploy:*, mirror:github,
 # radar-scan, test:benchmark*, test:performance-profile) or from a job whose
 # output ships (build:docker, build:docker-ui and their trivy image scans): the
-# image Flux deploys is built and scanned by this pipeline. A job with its own
+# image Flux deploys is built and scanned by this pipeline. Never source it
+# from a security:* job either: the scans read advisory databases that change
+# daily, so they run on every main pipeline. A job with its own
 # `needs:` list must also need `ci:validated-tree` (optional: true), or it
 # never sees the variables and runs in full.
 #
