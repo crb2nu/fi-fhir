@@ -38,6 +38,7 @@ include:
   - local: ci/test-lifecycle-seed.yml
   - local: ci/test-verification-reads.yml
   - local: ci/test-definition-authoring.yml
+  - local: ci/test-capture-redactor.yml
 # Pipeline admission. Until 2026-10-31 this file had no workflow block: every
 # source minted a pipeline, and the Mills merge queue adopted whatever green
 # pipeline it found on a `mills-mq/train-*` ref. On 2026-10-29/30 the first

@@ -1,0 +1,45 @@
+# The capture redactor (internal/integration/session/redact_capture.go): the
+# field table every captured or peeked sample is masked with, its pass-through
+# list, and default deny for every other segment, so a Z-segment or any segment
+# a vendor invents is masked before a captured sample is stored.
+#
+# No services: the redactor is a pure function over a string. This job extends
+# the three primitives directly, as test:transport-gate does, rather than
+# .integration-proof, whose PostgreSQL service it does not need.
+#
+# The default-deny proof is only trusted because the capturedenyleak build tag,
+# which turns default deny off (redact_capture_deny_leak.go), makes it fail on
+# its sentinel: make capture-redactor-negative-control requires that failure.
+test:capture-redactor:
+  stage: test
+  extends:
+    - .go-image-debian
+    - .go-cache
+    - .go-mr-rules
+  variables:
+    KUBERNETES_CPU_LIMIT: "2"
+    KUBERNETES_MEMORY_LIMIT: "4Gi"
+  script:
+    - !reference [.integration-proof-toolchain, script]
+    # Existence guard. A renamed or deleted proof would make `-run` match
+    # nothing and this job greener rather than redder without this step
+    # (AGENTS.md). Three names, so the arity is 3.
+    - >-
+      go test
+      -list '^(TestCaptureRedactedFieldsMatchesThePublishedTable|TestRedactCapturedHL7v2_DefaultDenyMasksEveryUnlistedSegment|TestRedactCapturedHL7v2_NoFieldOfADefaultDenySegmentSurvives)$'
+      ./internal/integration/session
+      | rg -x 'TestCaptureRedactedFieldsMatchesThePublishedTable|TestRedactCapturedHL7v2_DefaultDenyMasksEveryUnlistedSegment|TestRedactCapturedHL7v2_NoFieldOfADefaultDenySegmentSurvives'
+      | awk 'END { if (NR != 3) exit 1 }'
+    # Second existence guard, for the negative control's build tag: the tagged
+    # package must build and contain the proof, because the inverted target
+    # would otherwise read a tagged build that does not compile as success.
+    - >-
+      go test -tags=capturedenyleak
+      -list '^TestRedactCapturedHL7v2_DefaultDenyMasksEveryUnlistedSegment$'
+      ./internal/integration/session
+      | rg -x 'TestRedactCapturedHL7v2_DefaultDenyMasksEveryUnlistedSegment'
+      | awk 'END { if (NR != 1) exit 1 }'
+    - make capture-redactor
+    # Default deny is only proven if turning it off breaks the proof.
+    - make capture-redactor-negative-control
+  allow_failure: false

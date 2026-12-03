@@ -36,6 +36,7 @@ test:batch-ingestion	test	false
 test:benchmark	test	false
 test:benchmark-durable	test	false
 test:binary	test	false
+test:capture-redactor	test	false
 test:chaos-recovery	test	false
 test:connection-capture	test	false
 test:connection-catalog	test	false

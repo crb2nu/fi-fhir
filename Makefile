@@ -44,6 +44,7 @@
 .PHONY: verification-reads                                             # .loom/42 — E-2
 .PHONY: definition-authoring                                           # .loom/42 — E-1
 .PHONY: docs-diagrams                                                  # README diagram refresh
+.PHONY: capture-redactor capture-redactor-negative-control             # capture redactor default deny — L13
 
 # Tool versions (update these when upgrading)
 GOLANGCI_LINT_VERSION := v2.12.2
@@ -1368,3 +1369,35 @@ wasm-size-check: wasm
 
 wasm-smoke: wasm-deps-check wasm-size-check
 	node scripts/wasm-smoke.mjs $(WASM_DIR)
+
+# The capture redactor's proof (ci/test-capture-redactor.yml): the field table
+# matches docs/operations/PHI-RETENTION.md, every table field is masked and
+# every other field survives, pass-through segments are untouched, default deny
+# masks every field of every other segment, a redacted A01 still runs in
+# Preview, and the redactor stays a superset of the pasted-sample redactor. No
+# services: the redactor is a pure function over a string.
+capture-redactor:
+	go test -count=1 -timeout=120s \
+		-run '^(TestCaptureRedactedFieldsMatchesThePublishedTable|TestRedactCapturedHL7v2_.*|TestRedactHL7v2_BehaviourPin|TestAddSample_CaptureRedaction)$$' \
+		./internal/integration/session
+
+# Negative control for the above. The capturedenyleak tag turns default deny
+# off (internal/integration/session/redact_capture_deny_leak.go), so a
+# Z-segment and every other segment outside the table pass through unmasked
+# and the default-deny proof must FAIL on its sentinel. Require that failure
+# text as well as a non-zero exit, so a build failure under the tag cannot pass
+# the control. A zero exit means the proof stopped detecting the leak.
+capture-redactor-negative-control:
+	@if out="$$(go test -v -tags capturedenyleak -count=1 -timeout=120s \
+		-run '^TestRedactCapturedHL7v2_DefaultDenyMasksEveryUnlistedSegment$$' ./internal/integration/session 2>&1)"; then \
+		echo "negative control FAILED: the default-deny proof still passes with default deny turned off"; \
+		printf '%s\n' "$$out" | tail -n 40; \
+		exit 1; \
+	elif printf '%s\n' "$$out" | grep -Fq "default deny let a sentinel through"; then \
+		printf '%s\n' "$$out" | grep -F -m 1 "default deny let a sentinel through"; \
+		echo "negative control OK: the default-deny proof fails with default deny turned off"; \
+	else \
+		echo "negative control FAILED: tagged run failed for the wrong reason"; \
+		printf '%s\n' "$$out" | tail -n 40; \
+		exit 1; \
+	fi
