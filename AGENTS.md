@@ -326,6 +326,19 @@ Commit the regenerated file with the change that caused it. A required proof
 that disappears in a refactor makes the pipeline *greener*, which is why this is
 a diff a reviewer reads rather than a signal CI could have given.
 
+**Main skips what the merge train proved.** A job the Mills train proof runs
+sources `scripts/ci/validated_tree_gate.sh` as its first `script` line; on
+`main`'s push pipeline it ends green when `ci:validated-tree` (`.pre`,
+`ci/validated-tree.yml`) found a green train proof for the same tree. A new
+proof job that also runs in the train adds that line, and if it has its own
+`needs:` list, `- job: ci:validated-tree` with `optional: true`. Never add it
+to a job the train does not run or whose output ships (`build:docker*`, the
+trivy image scans, `deploy:*`, `mirror:github`, `radar-scan`, `test:benchmark*`,
+`test:performance-profile`, `release:*`). `scripts/ci/validated_tree_skip_test.sh`
+(in `lint:docs`) checks both rules. Kill switch: `CI_VALIDATED_TREE_SKIP=false`.
+Details: `docs/operations/RUNBOOK.md`, "Main pipeline skips after a merge-train
+proof".
+
 `Makefile` proof targets follow the same rule: **one `.PHONY` line per lane**,
 appended at the end of the block, never extending another lane's line.
 

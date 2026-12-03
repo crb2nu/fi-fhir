@@ -45,6 +45,7 @@ test:connection-capture:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... BATCH_S3_ENDPOINT=... BATCH_S3_ACCESS_KEY=... BATCH_S3_SECRET_KEY=... make connection-capture"
     PROOF_DOCS: "docs/operations/PHI-RETENTION.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard. Every proof t.Skips without its services, so a renamed or
     # deleted proof would make this job greener rather than redder without this

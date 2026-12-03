@@ -18,6 +18,7 @@ test:phi-retention-purge:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... make phi-retention-purge"
     PROOF_DOCS: "docs/operations/PHI-RETENTION.md, .loom/40-decisions.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard. Integration helpers t.Skipf rather than t.Fatalf when a
     # service is unreachable, so a renamed or deleted test would make this job

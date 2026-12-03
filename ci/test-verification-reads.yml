@@ -19,6 +19,7 @@ test:verification-reads:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... make verification-reads"
     PROOF_DOCS: ".loom/42-ide-unlock-execution-specs.md (E-2), docs/user-guide/verification.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard: the proof t.Skips without POSTGRES_TEST_URL, so a rename
     # would make this job greener rather than redder (AGENTS.md).

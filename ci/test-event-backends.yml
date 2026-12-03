@@ -28,6 +28,7 @@ test:event-backends:
     PROOF_LOCAL: "EVENTBUS_KAFKA_BROKERS=... EVENTBUS_REDIS_URL=... make event-backends"
     PROOF_DOCS: "docs/operations/EVENT-BACKENDS.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     - ': "${EVENTBUS_KAFKA_BROKERS:?}" "${EVENTBUS_REDIS_URL:?}"'
     - go test -tags=integration -list '^TestLiveEventBackends$' ./pkg/eventbus | rg -x TestLiveEventBackends

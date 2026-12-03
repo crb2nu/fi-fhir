@@ -35,6 +35,7 @@ test:migration-compatibility:
     # evidence about the procedure and not a capacity claim.
     FI_FHIR_RECOVERY_REPORT: recovery-rto.json
   script:
+    - . scripts/ci/validated_tree_gate.sh
     # Not .integration-proof-toolchain: this job additionally needs curl and
     # gnupg for the PGDG repository, and five other jobs should not install them.
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential curl gnupg && rm -rf /var/lib/apt/lists/*

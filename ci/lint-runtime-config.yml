@@ -10,6 +10,7 @@ lint:runtime-config:
     - .go-image
     - .go-mr-rules
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache bash python3
     - bash scripts/check-runtime-config.sh
   allow_failure: false

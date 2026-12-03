@@ -35,6 +35,7 @@ test:fhir-structural:
     KUBERNETES_CPU_LIMIT: "2"
     KUBERNETES_MEMORY_LIMIT: "4Gi"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard. A renamed or deleted assertion would make `-run` match
     # nothing and this job greener rather than redder without this step

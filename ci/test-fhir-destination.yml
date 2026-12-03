@@ -32,6 +32,7 @@ test:fhir-destination:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... make fhir-destination fhir-destination-negative-control"
     PROOF_DOCS: "docs/operations/DESTINATION-IDENTITY.md (The FHIR transport)"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guards, one per package the proof spans.
     - >-

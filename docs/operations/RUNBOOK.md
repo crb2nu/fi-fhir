@@ -348,6 +348,47 @@ kubectl -n fi-fhir rollout undo deployment/fi-fhir --to-revision=3
 helm rollback fi-fhir 1
 ```
 
+
+### Main pipeline skips after a merge-train proof
+
+Every merge reaches `main` through the Mills merge train, which proves a
+commit on `mills-mq/train-libs-fi-fhir-<iid>-<sha8>` with an API pipeline and
+then merges the MR. The merge commit on `main` has exactly that commit's tree.
+Since 2026-12-03 `main`'s push pipeline does not re-run the proofs on it.
+
+- **How it decides.** The first job, `ci:validated-tree` (`.pre` stage,
+  `ci/validated-tree.yml`, `scripts/ci/validated_tree_skip.sh`), compares the
+  merge commit's tree with the train commit of the MR the merge message names,
+  and asks the GitLab API (job token, `GET /projects/19/repository/commits/<sha>`)
+  whether that commit's last pipeline is a successful `api` pipeline on that
+  train ref. Only then does it hand `VALIDATED_TREE_PIPELINE` to the rest of
+  the pipeline. Its log ends in one line: `validated-tree skip: …` or
+  `validated-tree: <reason>; running the pipeline in full`.
+- **What skips.** Each job the train runs sources
+  `scripts/ci/validated_tree_gate.sh` first; with a proof it prints
+  `validated-tree skip: <job> — this tree already passed merge-train pipeline #N
+  (<train ref>, commit <sha>)` and ends green in seconds. To read the real
+  result, open pipeline #N.
+- **What always runs.** `build:docker`, `build:docker-ui`,
+  `security:trivy-image`, `security:trivy-ui-image`, `deploy:docker`,
+  `deploy:docker-ui` (the images Flux deploys are built, scanned and published
+  by `main`'s own pipeline), `mirror:github`, `radar-scan`, `test:benchmark`,
+  `test:benchmark-durable`, `test:performance-profile`. Tags, schedules,
+  and pipelines started from the UI or API never skip anything.
+- **Fails open.** No train ref (the queue deletes it about six hours after the
+  MR pipeline started), a different tree, a pipeline that is not a green API
+  proof, an API error or a refused token all run the pipeline in full.
+- **Side effect.** A skipped `main` pipeline has no coverage figure; the train
+  pipeline holds it.
+- **Force one full run:** run a new pipeline for `main` from the UI
+  (*Build → Pipelines → Run pipeline*) or `POST /projects/19/pipeline?ref=main`.
+- **Kill switch:** set the project CI/CD variable `CI_VALIDATED_TREE_SKIP` to
+  `false`. Every later `main` pipeline runs in full; delete the variable to
+  restore the skip.
+- **Rollback:** set the kill switch first, then revert the merge request that
+  added `ci/validated-tree.yml` (the gate lines, the `ci:validated-tree` needs
+  and the job go together; regenerate `ci/job-inventory.txt`).
+
 ---
 
 ## Incident Response

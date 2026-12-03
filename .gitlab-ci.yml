@@ -38,6 +38,7 @@ include:
   - local: ci/test-lifecycle-seed.yml
   - local: ci/test-verification-reads.yml
   - local: ci/test-definition-authoring.yml
+  - local: ci/validated-tree.yml
 # Pipeline admission. Until 2026-10-31 this file had no workflow block: every
 # source minted a pipeline, and the Mills merge queue adopted whatever green
 # pipeline it found on a `mills-mq/train-*` ref. On 2026-10-29/30 the first
@@ -372,6 +373,7 @@ lint:go:
   # Gate owner: Platform/CI — escalate via MR comment or #ci-support channel.
   # Rollback: set allow_failure: true per-job if pipeline-wide incident occurs (file incident ticket).
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - golangci-lint version
     - golangci-lint run --timeout=30m ./cmd/... ./internal/... ./pkg/... ./scripts/... ./sdk/...
@@ -401,6 +403,7 @@ lint:fmt:
   <<: *go-image
   <<: *go-cache
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     # Check formatting on source directories only (not module cache)
     - |
@@ -435,6 +438,7 @@ lint:vet:
   <<: *go-image
   <<: *go-cache
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - go vet ./...
   rules:
@@ -451,6 +455,7 @@ lint:gqlgen:
   <<: *go-image
   <<: *go-cache
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - cd internal/api/graphql
     - go run github.com/99designs/gqlgen generate --config gqlgen.yml
@@ -487,6 +492,7 @@ lint:ui:
     paths:
       - ui/.npm/
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
     - cd ui
     - npm ci --no-audit --no-fund
@@ -516,6 +522,7 @@ lint:sdk-typescript:
     paths:
       - sdk/typescript/.npm/
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
     - cd sdk/typescript
     - npm config set cache "${CI_PROJECT_DIR}/sdk/typescript/.npm" --global
@@ -539,6 +546,7 @@ lint:helm:
     # an unpinned tool would silently change what "valid" means between runs.
     KUBECONFORM_VERSION: "0.7.0"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - helm lint deploy/helm/fi-fhir/
     - helm template fi-fhir deploy/helm/fi-fhir/ > /dev/null
     - sh scripts/validate-kustomize-preview.sh
@@ -571,6 +579,7 @@ lint:docs:
   # Rollback: set allow_failure: true and file an incident ticket.
   allow_failure: false
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git bash
     - bash scripts/validate-docs.sh
     # Worklog entries are one file per entry so parallel branches stop
@@ -590,6 +599,10 @@ lint:docs:
     # stage, or stopped blocking without ci/job-inventory.txt saying so — none
     # of which a green pipeline would show.
     - bash scripts/ci-job-inventory.sh --check
+    # The main-pipeline dedup decision and gate (ci/validated-tree.yml): every
+    # skip, decline and never-skip case against throwaway repositories and a
+    # fake GitLab API; no network.
+    - bash scripts/ci/validated_tree_skip_test.sh
   rules:
     - if: $CI_COMMIT_TAG
     - if: '$MILLS_MERGE_QUEUE == "1"'
@@ -606,6 +619,7 @@ lint:docs:
         - scripts/worklog.sh
         - scripts/decisions.sh
         - scripts/ci-job-inventory.sh
+        - scripts/ci/**/*
         - .loom/worklog/**/*
         - .loom/50-worklog.md
         - .loom/decisions/**/*
@@ -625,6 +639,7 @@ lint:docs:
         - scripts/worklog.sh
         - scripts/decisions.sh
         - scripts/ci-job-inventory.sh
+        - scripts/ci/**/*
         - .loom/worklog/**/*
         - .loom/50-worklog.md
         - .loom/decisions/**/*
@@ -640,6 +655,7 @@ lint:contracts:
   # Gate owner: Platform/CI — escalate via MR comment or #ci-support channel.
   # Promoted to blocking 2026-03-04 (M0 exit criterion). Rollback: set allow_failure: true if needed.
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - go run ./scripts/check_event_contracts.go --root . --report docs/planning/API-CONTRACT-MATRIX.md
     - go run ./scripts/check_event_contracts.go --root . --strict
@@ -682,6 +698,7 @@ test:unit:
     KUBERNETES_CPU_LIMIT: "2"
     KUBERNETES_MEMORY_LIMIT: "4Gi"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates build-essential && rm -rf /var/lib/apt/lists/*
     - go install github.com/boumenot/gocover-cobertura@latest
     - mkdir -p coverage/unit
@@ -729,6 +746,7 @@ test:binary:
   <<: *go-image
   <<: *go-cache
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - mkdir -p bin
     - *build-identity
@@ -753,11 +771,15 @@ test:sdk-typescript:
   needs:
     - job: test:binary
       artifacts: true
+    # Carries the merge-train proof (dotenv) to this job; absent off main.
+    - job: ci:validated-tree
+      optional: true
   cache:
     key: ${CI_COMMIT_REF_SLUG}-sdk-typescript-npm
     paths:
       - sdk/typescript/.npm/
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
     - cd sdk/typescript
     - npm config set cache "${CI_PROJECT_DIR}/sdk/typescript/.npm" --global
@@ -837,6 +859,7 @@ test:integration:
     FI_FHIR_MINIO_ACCESS_KEY: minioadmin
     FI_FHIR_MINIO_SECRET_KEY: minioadmin
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates build-essential postgresql-client && rm -rf /var/lib/apt/lists/*
     - mkdir -p coverage/integration
     # Provision the isolated terminology database before either step runs.
@@ -913,6 +936,7 @@ test:artifact-revisions:
     POSTGRES_HOST_AUTH_METHOD: trust
     POSTGRES_TEST_URL: "postgres://testuser:testpass@postgres:5432/fi_fhir_artifact_test?sslmode=disable"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep && rm -rf /var/lib/apt/lists/*
     - >-
       go test -tags=integration
@@ -965,6 +989,7 @@ test:durable-submission:
     POSTGRES_HOST_AUTH_METHOD: trust
     POSTGRES_TEST_URL: "postgres://testuser:testpass@postgres:5432/fi_fhir_submission_test?sslmode=disable"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     - >-
       go test -tags=integration
@@ -1013,6 +1038,7 @@ test:golden-path-001:
     FI_FHIR_DATABASE_PASSWORD: testpass
     FI_FHIR_DATABASE_SSL_MODE: disable
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl jq postgresql-client ripgrep && rm -rf /var/lib/apt/lists/*
     - make golden-path-001
   artifacts:
@@ -1053,6 +1079,7 @@ test:deployment-lifecycle:
     POSTGRES_HOST_AUTH_METHOD: trust
     POSTGRES_TEST_URL: "postgres://testuser:testpass@postgres:5432/fi_fhir_lifecycle_test?sslmode=disable"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     - >-
       go test -tags=integration
@@ -1097,6 +1124,7 @@ test:mllp-runtime:
     POSTGRES_HOST_AUTH_METHOD: trust
     POSTGRES_TEST_URL: "postgres://testuser:testpass@postgres:5432/fi_fhir_mllp_test?sslmode=disable"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     - >-
       go test -tags=integration
@@ -1155,6 +1183,7 @@ test:delivery-reliability:
     KAFKA_NUM_PARTITIONS: "1"
     KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     - >-
       go test -tags=integration
@@ -1211,6 +1240,7 @@ test:batch-ingestion:
     BATCH_S3_ACCESS_KEY: batchaccess
     BATCH_S3_SECRET_KEY: batchsecret123
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     - >-
       go test -tags=integration
@@ -1252,6 +1282,7 @@ test:integration-session:
     POSTGRES_HOST_AUTH_METHOD: trust
     POSTGRES_TEST_URL: "postgres://testuser:testpass@postgres:5432/fi_fhir_session_test?sslmode=disable"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     - >-
       go test -tags=integration
@@ -1287,6 +1318,7 @@ test:operator-control-plane:
     POSTGRES_HOST_AUTH_METHOD: trust
     POSTGRES_TEST_URL: "postgres://testuser:testpass@postgres:5432/fi_fhir_operator_test?sslmode=disable"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     - >-
       go test -tags=integration
@@ -1347,6 +1379,7 @@ test:delivery-identity:
     KAFKA_NUM_PARTITIONS: "1"
     KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     # Both proofs must exist. Integration helpers skip rather than fail when a
     # service is unreachable, so a renamed or deleted test would otherwise make
@@ -1374,11 +1407,15 @@ test:ui:
   needs:
     - job: test:binary
       artifacts: true
+    # Carries the merge-train proof (dotenv) to this job; absent off main.
+    - job: ci:validated-tree
+      optional: true
   cache:
     key: ${CI_COMMIT_REF_SLUG}-ui-npm
     paths:
       - ui/.npm/
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
     - |
       set -eu
@@ -1456,7 +1493,11 @@ test:coverage-merge:
     - job: test:integration
       optional: true
       artifacts: true
+    # Carries the merge-train proof (dotenv) to this job; absent off main.
+    - job: ci:validated-tree
+      optional: true
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - mkdir -p coverage/merged
     # Convert unit test coverprofile to covdata format
@@ -1591,7 +1632,11 @@ test:docs-status:
     - job: test:unit
       optional: true
       artifacts: true
+    # Carries the merge-train proof (dotenv) to this job; absent off main.
+    - job: ci:validated-tree
+      optional: true
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git bash bc
     - |
       if [ ! -f coverage.out ]; then
@@ -1646,7 +1691,11 @@ test:smoke:
   needs:
     - job: test:binary
       artifacts: true
+    # Carries the merge-train proof (dotenv) to this job; absent off main.
+    - job: ci:validated-tree
+      optional: true
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache bash curl
     - |
       set -eu
@@ -1717,6 +1766,7 @@ security:govulncheck:
     KUBERNETES_MEMORY_LIMIT: "6Gi"
     GOMEMLIMIT: "5GiB"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - go install golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}
     - govulncheck ./cmd/... ./internal/... ./pkg/... ./scripts/...
@@ -1742,6 +1792,7 @@ security:gosec:
   # Rollback: set allow_failure: true per-job if pipeline-wide incident occurs (file incident ticket).
   # Exclusions mirror .golangci.yml gosec settings to avoid false-positive blocks.
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - go install github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}
     # Report all findings to SARIF for GitLab security dashboard (always succeeds)
@@ -1785,6 +1836,7 @@ security:trivy:
     name: ${DOCKERHUB_CACHE_PREFIX}/aquasec/trivy:${TRIVY_VERSION}
     entrypoint: [""]
   script:
+    - . scripts/ci/validated_tree_gate.sh
     # Preserve all HIGH/CRITICAL vulnerability and secret findings for review.
     - trivy fs --scanners vuln,secret --skip-dirs .tmp --skip-dirs .go --skip-dirs .cache --skip-dirs ui/.npm --skip-dirs sdk/typescript/.npm --exit-code 0 --severity HIGH,CRITICAL --format sarif -o trivy-report.sarif .
     # Required gates: no CRITICAL dependency finding and no detected HIGH/CRITICAL secret.
@@ -1816,6 +1868,7 @@ security:npm-audit-ui:
       - ui/.npm/
     policy: pull
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - cd ui
     - npm ci --no-audit --no-fund
     # Preserve the complete report, then propagate the HIGH/CRITICAL gate exit.
@@ -1844,6 +1897,7 @@ security:npm-audit-sdk:
       - sdk/typescript/.npm/
     policy: pull
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - cd sdk/typescript
     - npm config set cache "${CI_PROJECT_DIR}/sdk/typescript/.npm" --global
     - npm ci --no-audit --no-fund
@@ -1898,6 +1952,7 @@ security:license-check:
   <<: *go-image
   <<: *go-cache-pull
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - go install github.com/google/go-licenses@${GO_LICENSES_VERSION}
     - |
@@ -1964,7 +2019,11 @@ build:binary:
   needs:
     - job: test:unit
       optional: true
+    # Carries the merge-train proof (dotenv) to this job; absent off main.
+    - job: ci:validated-tree
+      optional: true
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git
     - *build-identity
     - |
