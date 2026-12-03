@@ -44,7 +44,6 @@
 .PHONY: verification-reads                                             # .loom/42 — E-2
 .PHONY: definition-authoring                                           # .loom/42 — E-1
 .PHONY: docs-diagrams                                                  # README diagram refresh
-.PHONY: adt-ignored-segments adt-ignored-segments-negative-control    # ADT admission — L14
 
 # Tool versions (update these when upgrading)
 GOLANGCI_LINT_VERSION := v2.12.2
@@ -144,6 +143,7 @@ ADT_IGNORED_SEGMENT_TESTS := ^(TestStrictValidationRefusesNK1AndIN1WithoutAnIgno
 ADT_IGNORED_SEGMENT_CONTENT_TESTS := ^(TestStrictValidationIgnoresOnlyNamedSegments|TestStrictValidationIgnoredSegmentsLeaveTheEventUnchanged|TestMessageProcessorAdmitsOnlyNamedIgnoredSegments|TestMessageProcessorIgnoredSegmentsNeverReachEventOrDelivery)$$
 ADT_IGNORED_SEGMENT_CONTENT_WANT := TestMessageProcessorAdmitsOnlyNamedIgnoredSegments TestMessageProcessorIgnoredSegmentsNeverReachEventOrDelivery TestStrictValidationIgnoredSegmentsLeaveTheEventUnchanged TestStrictValidationIgnoresOnlyNamedSegments
 
+.PHONY: adt-ignored-segments adt-ignored-segments-negative-control
 adt-ignored-segments:
 	@test -n "$$POSTGRES_TEST_URL" || { echo "adt-ignored-segments requires POSTGRES_TEST_URL"; exit 1; }
 	@count=$$(go test -tags=integration -list '$(ADT_IGNORED_SEGMENT_TESTS)' $(ADT_IGNORED_SEGMENT_PACKAGES) | grep -c '^Test'); \
