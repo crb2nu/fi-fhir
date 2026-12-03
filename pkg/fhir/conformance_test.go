@@ -312,6 +312,7 @@ func TestFHIRConformance_ProfileVersionPolicy(t *testing.T) {
 // Unlike the DiagnosticReport disagreement this is an ERROR, not a warning.
 func TestFHIRConformance_PatientMRNOnlyProducesAnIdentifier(t *testing.T) {
 	mapper := NewUSCoreMapper()
+	mapper.Source = conformanceSource
 
 	t.Run("MRN-only input validates", func(t *testing.T) {
 		patient := mapper.MapPatient(&events.Patient{
@@ -325,8 +326,9 @@ func TestFHIRConformance_PatientMRNOnlyProducesAnIdentifier(t *testing.T) {
 			t.Fatalf("Patient.Identifier[0].Value = %q, want the MRN",
 				patient.Identifier[0].Value)
 		}
-		if patient.Identifier[0].System != "http://hospital.example.org/mrn" {
-			t.Fatalf("the backfilled MRN carries no system: %q", patient.Identifier[0].System)
+		if want := "urn:fi-fhir:source:" + conformanceSource; patient.Identifier[0].System != want {
+			t.Fatalf("the backfilled MRN has system %q, want the source namespace %q",
+				patient.Identifier[0].System, want)
 		}
 		encoded, err := json.Marshal(patient)
 		if err != nil {

@@ -102,7 +102,16 @@ type USCoreMapper struct {
 	// BaseURL is used for generating resource references (e.g., "https://example.com/fhir")
 	BaseURL string
 
-	// IdentifierSystemMap maps local identifier type codes to system URIs
+	// IdentifierSystemMap maps local identifier type codes to system URIs.
+	//
+	// It is consulted only for an identifier that carries no system of its own
+	// (no CX.4, no profile assigning-authority mapping). NewUSCoreMapper fills
+	// it with the national systems whose URI is fixed by the type alone (SSN,
+	// NPI, MBI, ...). `MR` is deliberately absent: a medical record number is
+	// assigned by the sending facility, so a bare one is qualified under the
+	// source namespace below like any other source-assigned value. A deployment
+	// that knows its MRN system can set IdentifierSystemMap["MR"]; that entry
+	// wins over the source namespace.
 	IdentifierSystemMap map[string]string
 
 	// Source is the server-stamped EventMeta.Source of the event being mapped.
@@ -135,11 +144,21 @@ func (m *USCoreMapper) sourceIdentifierSystem() string {
 	return sourceIdentifierSystemPrefix + url.PathEscape(source)
 }
 
+// bareIdentifierSystem is the system for an identifier of the given type that
+// carries none of its own: the type's configured system, else the
+// deployment-owned namespace of the source that assigned it (empty when the
+// mapper was not told the source).
+func (m *USCoreMapper) bareIdentifierSystem(identifierType string) string {
+	if system, ok := m.IdentifierSystemMap[identifierType]; ok {
+		return system
+	}
+	return m.sourceIdentifierSystem()
+}
+
 // NewUSCoreMapper creates a new US Core compliant mapper.
 func NewUSCoreMapper() *USCoreMapper {
 	return &USCoreMapper{
 		IdentifierSystemMap: map[string]string{
-			"MR":  "http://hospital.example.org/mrn",
 			"SS":  "http://hl7.org/fhir/sid/us-ssn",
 			"SSN": "http://hl7.org/fhir/sid/us-ssn",
 			"NPI": "http://hl7.org/fhir/sid/us-npi",
@@ -561,7 +580,7 @@ func (m *USCoreMapper) appendMRNIdentifier(existing []Identifier, mrn string) []
 	backfilled := Identifier{
 		Use:    "usual",
 		Value:  mrn,
-		System: m.IdentifierSystemMap["MR"],
+		System: m.bareIdentifierSystem("MR"),
 		Type: &CodeableConcept{
 			Coding: []Coding{{System: SystemIdentifierType, Code: "MR"}},
 		},
@@ -584,10 +603,8 @@ func (m *USCoreMapper) mapIdentifiers(ids *events.IdentifierSet) []Identifier {
 		// the deployment-owned namespace of the source that assigned it.
 		if id.System != "" {
 			fhirID.System = id.System
-		} else if system, ok := m.IdentifierSystemMap[id.Type]; ok {
-			fhirID.System = system
 		} else {
-			fhirID.System = m.sourceIdentifierSystem()
+			fhirID.System = m.bareIdentifierSystem(id.Type)
 		}
 
 		// Map type
