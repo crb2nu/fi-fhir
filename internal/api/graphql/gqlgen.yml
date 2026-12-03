@@ -196,14 +196,6 @@ models:
     model:
       - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.IntegrationSessionEvent
 
-  # Event Sourcing / Projection types
-  ActiveEncounter:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.ActiveEncounter
-  ProjectionStatus:
-    model:
-      - gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model.ProjectionStatus
-
   # Input types
   PatientFilter:
     model:

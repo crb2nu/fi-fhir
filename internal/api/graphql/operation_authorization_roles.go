@@ -132,14 +132,10 @@ var rootFieldRoles = map[ast.Operation]map[string][]string{
 		"parsePreview":            legacyCompatibility,
 		"parsePreviewWithProfile": legacyCompatibility,
 
-		// Clinical event, patient, and projection read surface.
-		"event":                    clinicalRead,
-		"patient":                  clinicalRead,
-		"patients":                 clinicalRead,
-		"activeEncounters":         clinicalRead,
-		"activeEncounter":          clinicalRead,
-		"activeEncounterByPatient": clinicalRead,
-		"projectionStatus":         clinicalRead,
+		// Clinical event and patient read surface.
+		"event":    clinicalRead,
+		"patient":  clinicalRead,
+		"patients": clinicalRead,
 
 		// TODO(S5-legacy-catalog-roles): legacy workflow definition/version
 		// catalog. The published production DSL does not run through it

@@ -12,7 +12,6 @@ import (
 	"go.temporal.io/sdk/client"
 
 	"gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/model"
-	"gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/projections"
 	"gitlab.flexinfer.ai/libs/fi-fhir/internal/api/graphql/store"
 	"gitlab.flexinfer.ai/libs/fi-fhir/internal/fhir/subscription"
 	"gitlab.flexinfer.ai/libs/fi-fhir/internal/integration/connection"
@@ -87,9 +86,6 @@ type Resolver struct {
 	// Parsed workflow engines by immutable workflow version ID.
 	workflowVersionEngines map[string]*workflow.Engine
 	workflowVersionMu      sync.RWMutex
-
-	// Projections provides access to event sourcing projections
-	Projections *projections.Service
 
 	// WarningExplainer provides LLM-powered warning explanations
 	WarningExplainer *explain.WarningExplainer
@@ -202,7 +198,6 @@ func NewResolver(opts ...ResolverOption) *Resolver {
 		debugSessions:          make(map[string]*workflow.DebugSession),
 		workflowRunTraces:      make(map[string][]model.TraceSpanModel),
 		integrationSessions:    newIntegrationSessionService(),
-		Projections:            projections.NewService(nil), // In-memory projections by default
 		subscriptionPolicy:     DefaultFHIRSubscriptionPolicy(),
 		debugPolicy:            DefaultWorkflowDebugPolicy(),
 		subscriptionRecords:    make(map[string]*SubscriptionRecord),
@@ -259,13 +254,6 @@ func WithVersion(v string) ResolverOption {
 func WithHealthReporter(reporter observability.Reporter) ResolverOption {
 	return func(r *Resolver) {
 		r.HealthReporter = reporter
-	}
-}
-
-// WithProjectionService sets the projection service.
-func WithProjectionService(p *projections.Service) ResolverOption {
-	return func(r *Resolver) {
-		r.Projections = p
 	}
 }
 

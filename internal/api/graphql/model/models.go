@@ -378,34 +378,6 @@ type WorkflowEventNotification struct {
 }
 
 // =============================================================================
-// Event Sourcing / Projection Types
-// =============================================================================
-
-// ActiveEncounter represents a currently active patient encounter (census view).
-type ActiveEncounter struct {
-	ID          string    `json:"id"`
-	PatientMRN  string    `json:"patientMrn"`
-	PatientName *string   `json:"patientName,omitempty"`
-	Class       string    `json:"class"`
-	Location    *string   `json:"location,omitempty"`
-	Unit        *string   `json:"unit,omitempty"`
-	Room        *string   `json:"room,omitempty"`
-	Bed         *string   `json:"bed,omitempty"`
-	AdmitTime   time.Time `json:"admitTime"`
-	Provider    *string   `json:"provider,omitempty"`
-	LastUpdated time.Time `json:"lastUpdated"`
-}
-
-// ProjectionStatus shows the current state of a projection.
-type ProjectionStatus struct {
-	Name         string `json:"name"`
-	Checkpoint   int    `json:"checkpoint"`
-	LastPosition int    `json:"lastPosition"`
-	Behind       int    `json:"behind"`
-	Status       string `json:"status"`
-}
-
-// =============================================================================
 // Dry-Run Simulation Types (MVP 3)
 // =============================================================================
 
