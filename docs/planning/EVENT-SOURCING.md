@@ -331,11 +331,15 @@ routes:
 
 ### GraphQL Integration
 
-The GraphQL API can query projections. This is the original design sketch:
-`patientTimeline` and `eventStatistics` were later removed from the shipped
-schema (they read a legacy store `serve` no longer writes); use the operator
-canonical-event queries (`operatorCanonicalEvents`,
-`operatorAdmissionStatistics`) instead.
+This is the original design sketch. None of these projection queries is in
+the shipped schema any more. `patientTimeline` and `eventStatistics` were
+removed because they read a legacy store `serve` no longer writes; use the
+operator canonical-event queries (`operatorCanonicalEvents`,
+`operatorAdmissionStatistics`) instead. `activeEncounters` (with
+`activeEncounter`, `activeEncounterByPatient` and `projectionStatus`) was
+removed because the GraphQL service never fed its projection an event, so it
+only ever answered empty; no GraphQL field returns current encounter state.
+The projections themselves remain available through the CLI below.
 
 ```graphql
 type Query {
@@ -401,7 +405,7 @@ fi-fhir projection run           # Run projection runner
 
 ### Phase 4: Integration ✅
 - [x] Workflow action for event store (`internal/workflow/event_store.go`)
-- [x] GraphQL queries for projections (`internal/api/graphql/schema.graphql`)
+- [x] GraphQL queries for projections (`internal/api/graphql/schema.graphql`); later removed, see GraphQL Integration above
 - [x] CLI commands (`cmd/fi-fhir/eventstore.go`)
 
 ## Healthcare Compliance Considerations
