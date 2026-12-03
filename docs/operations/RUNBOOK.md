@@ -373,8 +373,14 @@ Since 2026-12-03 `main`'s push pipeline does not re-run the proofs on it.
   `security:trivy-image`, `security:trivy-ui-image`, `deploy:docker`,
   `deploy:docker-ui` (the images Flux deploys are built, scanned and published
   by `main`'s own pipeline), `mirror:github`, `radar-scan`, `test:benchmark`,
-  `test:benchmark-durable`, `test:performance-profile`. Tags, schedules,
-  and pipelines started from the UI or API never skip anything.
+  `test:benchmark-durable`, `test:performance-profile`, and every `security:*`
+  job (`security:trivy`, `security:govulncheck`, `security:gosec`,
+  `security:npm-audit-ui`, `security:npm-audit-sdk`, `security:license-check`).
+  The scans read advisory databases that change daily, so a tree that scanned
+  clean in the train can scan differently on `main`; a red security job on a
+  `main` pipeline whose tests were skipped is a new advisory, not a regression
+  in the merge. Tags, schedules, and pipelines started from the UI or API never
+  skip anything.
 - **Fails open.** No train ref (the queue deletes it about six hours after the
   MR pipeline started), a different tree, a pipeline that is not a green API
   proof, an API error or a refused token all run the pipeline in full.

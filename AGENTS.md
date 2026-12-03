@@ -334,8 +334,10 @@ proof job that also runs in the train adds that line, and if it has its own
 `needs:` list, `- job: ci:validated-tree` with `optional: true`. Never add it
 to a job the train does not run or whose output ships (`build:docker*`, the
 trivy image scans, `deploy:*`, `mirror:github`, `radar-scan`, `test:benchmark*`,
-`test:performance-profile`, `release:*`). `scripts/ci/validated_tree_skip_test.sh`
-(in `lint:docs`) checks both rules. Kill switch: `CI_VALIDATED_TREE_SKIP=false`.
+`test:performance-profile`, `release:*`), or to any `security:*` job: the scans
+read advisory databases that change daily, so they run on every `main`
+pipeline. `scripts/ci/validated_tree_skip_test.sh` (in `lint:docs`) checks all
+three rules. Kill switch: `CI_VALIDATED_TREE_SKIP=false`.
 Details: `docs/operations/RUNBOOK.md`, "Main pipeline skips after a merge-train
 proof".
 

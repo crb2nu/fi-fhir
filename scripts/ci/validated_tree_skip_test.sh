@@ -231,6 +231,12 @@ for never in build:docker build:docker-ui security:trivy-image security:trivy-ui
 	release:binaries release:docker release:docker-ui release:gitlab release:helm release:npm ci:validated-tree; do
 	if cut -f1 <<<"$wiring" | grep -qxF -- "$never"; then fail "wiring: ${never} sources the gate but must never skip"; fi
 done
+# Security scans always run on main (Cody, 2026-12-03): trivy, govulncheck
+# and npm audit read advisory databases that change daily, so "same tree" does
+# not mean "same result". The rule is the whole security: prefix, so a scan
+# added later is covered without editing this list.
+gated_security="$(cut -f1 <<<"$wiring" | grep '^security:' || true)"
+[ -z "$gated_security" ] || fail "wiring: security jobs must never skip on main, but these source the gate: ${gated_security//$'\n'/ }"
 pass "wiring: no never-skip job sources the gate ($(grep -c '' <<<"$wiring") jobs do)"
 # A job with its own needs: list only sees the dotenv of jobs it needs.
 blind="$(awk -F'\t' '$2 == 1 && $3 == 0 { print $1 }' <<<"$wiring")"
