@@ -1,6 +1,6 @@
 # fi-fhir Roadmap
 
-> Last Updated: 2026-12-01
+> Last Updated: 2026-12-03
 > Tier: 1 (see workspace AGENTS.md "Portfolio Tiers")
 > Tracking issue: https://gitlab.flexinfer.ai/libs/fi-fhir/-/issues/19
 > Completion spec: `.loom/20-product-spec-integration-engine-ide-completion.md`
@@ -92,8 +92,9 @@ with HMAC-SHA256 under `FI_FHIR_TELEMETRY_CORRELATION_KEY` (!282). Two
 unblockers rode with them: go-jose v4.1.6 for CVE-2026-116587 (!284), which
 had been failing `security:trivy-image` on every merge request, and the
 QuickBenchmark wall-clock floor removed from `test:unit` (!286). Tracing stays
-off in every deployment, and production sets no correlation key, so its
-digests are still the unkeyed `sha256:` form and `serve` warns at startup.
+off in every deployment. Production had no correlation key until 2026-12-03;
+since gitops [MR !1207](https://gitlab.flexinfer.ai/platform/gitops/-/merge_requests/1207) it sets one, its digests are the keyed HMAC
+form, and `serve` starts without the unkeyed-digest warning.
 
 This update records repository state through merge `6c00720f1` on 2026-11-01
 (main pipeline 36738: 67 jobs green plus the manual `test:benchmark`, 72
@@ -582,6 +583,71 @@ the five Mills rows are `gl-19-22`, `gl-19-23`, `gl-19-24`,
 
 ## Now
 
+### Sprint 2026-12-03
+
+Five merge requests and one gitops change, after four decisions Cody made on
+2026-12-03: skip `main`'s proof jobs when the merge train proved the same
+tree; key a bare MRN under the source namespace; admit extra ADT segments
+only by name, per profile, with the capture redactor widened first; and set
+the production correlation key. Each merge request was built by a session
+lane and merged through the merge train. Three older Now items are ticked in
+place further down.
+
+- [x] **Skip `main`'s proof jobs when the merge train proved the same tree
+  (`scripts/ci/validated_tree_skip.sh`, `ci/validated-tree.yml`)** —
+  [MR !345](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/345) (`460bc25e1`). A `.pre` job compares the merge
+  commit's tree with the tree of the commit on the `mills-mq/train-` ref and
+  skips only when they are equal and that commit's pipeline is an `api`
+  pipeline that succeeded on that ref. Gated jobs then end green without
+  running. Image builds, image scans, deploys, the mirror and the benchmarks
+  always run. First `main` pipeline under it (42504): 22 minutes, against
+  60 to 80 before. Kill switch: `CI_VALIDATED_TREE_SKIP=false`. Runbook:
+  "Main pipeline skips after a merge-train proof".
+- [x] **Keep every `security:*` job running on `main` (`.gitlab-ci.yml`,
+  `scripts/ci/validated_tree_skip_test.sh`)** —
+  [MR !347](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/347) (`a9433ce16`). !345 had gated the six security jobs
+  too. Trivy, govulncheck and npm audit read advisory databases that change
+  daily, so the same tree can scan differently an hour later. The wiring
+  test now fails if any `security:*` job sources the gate.
+- [x] **Key a bare MRN under the source namespace (`pkg/fhir/mapper.go`
+  `bareIdentifierSystem`)** — [MR !343](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/343) (`8011f7606`). An `MR`
+  identifier with no assigning authority now takes the profile's configured
+  system, else `urn:fi-fhir:source:<source>`, else no system; the example
+  URL `http://hospital.example.org/mrn` is gone. The Patient
+  conditional-update key was already the source namespace, so no patient is
+  re-keyed. The official-validator ledger holds 113 findings and no errors.
+- [x] **Mask every segment the capture redactor has no rule for
+  (`internal/integration/session/redact_capture.go`)** —
+  [MR !344](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/344) (`be53e95d3`). The field table covers 20 segments,
+  fields past a segment's v2.5.1 count are masked, `SFT` is the one
+  pass-through, and every other segment (a Z-segment, or one a vendor
+  invents) is masked whole. New job `test:capture-redactor`, trusted because
+  the `capturedenyleak` build tag makes it fail. Published table:
+  `docs/operations/PHI-RETENTION.md`.
+- [x] **Admit named extra ADT segments per profile
+  (`pkg/profile/profile.go`, `internal/parser/hl7v2/ignored_segments.go`)** —
+  [MR !346](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/346) (`4c75202de`). `hl7v2.tolerance.ignored_segments`
+  lists exact segment IDs (at most 32; never MSH, EVN, PID, PV1 or NTE). The
+  strict parser admits a listed segment, records one `IGNORED_SEGMENT`
+  warning with its name and position, and removes it before mapping. A
+  profile without the list behaves as before. Proven over MLLP in
+  `test:mllp-runtime`, with a leak twin under the `ignoredsegmentleak` tag.
+- [ ] **Keep `ignored_segments` when the Mapping Studio builds a profile
+  (`ui/src/lib/features/integration-session/api.ts`
+  `projectExecutableProfile`, `ui/src/lib/features/hl7/profile/yaml.ts`)** —
+  found while building !346; open as
+  [MR !348](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/348) since 2026-12-03, not merged when
+  this was written. Round-trip only, no editor control: the GraphQL profile
+  type and store gain the field too, because the Studio saves through them. Both functions write the
+  tolerance block from a fixed list of fields, so a profile the Studio
+  form builds or re-renders has no `ignored_segments` list; the list
+  survives only in YAML edited as text. Three more questions from the same work wait on a decision
+  and are not engineering yet: the IDE preview and the playground parse
+  non-strict, so they neither refuse nor warn for an ignored segment; an NTE
+  directly after an ignored segment is still refused; and the canonical
+  event carries no marker that segments were dropped (the warnings are in
+  the message lineage only).
+
 ### Sprint 2026-12-02
 
 Four merge requests, each built by a session lane and merged through the
@@ -782,8 +848,13 @@ have landed).
   row (!38, pipeline 37257) behaved the same. A train's green here is now
   the gating set. Remaining: the loom-core half (row above), so that a
   repository without the never-rule is also safe.
-- [ ] **Wire `FI_FHIR_TELEMETRY_CORRELATION_KEY` into production (gitops SOPS
+- [x] **Wire `FI_FHIR_TELEMETRY_CORRELATION_KEY` into production (gitops SOPS
   secret + `secretKeyRef`, `deploy/helm/fi-fhir`, `deploy/kubernetes`)** —
+  closed 2026-12-03 by gitops [MR !1207](https://gitlab.flexinfer.ai/platform/gitops/-/merge_requests/1207) (`fbdba7a41`): a SOPS
+  secret `fi-fhir-telemetry-correlation-v1` and a required `secretKeyRef` in
+  `k3s/fi-fhir/fi-fhir-api.yaml`. Checked the same day: the production pod
+  references the secret and its log from startup has no unkeyed-digest
+  warning. The demo and dev deployments set no key. History:
   the repository's deploy half merged 2026-11-29 as
   [MR !324](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/324) (`7b9bba658`, row
   `bl-fifhir-correlation-key-deploy-secretref-202611`), an optional
@@ -901,8 +972,13 @@ have landed).
   this item closed with the Connections program: `/api/auth/status` reports
   `controlPlane` and `connectionCatalog`, so "not configured on this
   deployment" is told apart from "forbidden".)
-- [ ] **Stream capture of real ADT feeds** — scoped 2026-12-01, waiting on a
-  decision, not on engineering. The parser already has a tested
+- [x] **Stream capture of real ADT feeds** — closed 2026-12-03 by
+  [MR !346](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/346) (`4c75202de`) and [MR !344](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/344) (`be53e95d3`),
+  after Cody's decision: a named segment allowlist, opt-in per profile, and
+  the capture redactor widened to default deny so capture never stores a
+  segment it does not mask. See Sprint 2026-12-03 above. Not proven: a
+  stream capture of a real vendor feed; the proofs use synthetic frames.
+  As scoped on 2026-12-01: The parser already has a tested
   `UnknownSegments` tolerance and `compileToleranceV1` in
   `internal/integration/processor/profile_compile.go` is the only gate that
   refuses it (it refuses all four boolean tolerances, not only this one), so
@@ -1085,8 +1161,12 @@ have landed).
   (`FHIR_OFFICIAL_DOCKER_CONTEXT=7900xtx make fhir-official
   FHIR_OFFICIAL_UPDATE=1`; it needs a JRE, so it is a session's row, not a
   lane row). Check the durable payload redaction list admits the new field.
-- [ ] **Decide the default MRN identifier system (`pkg/fhir/mapper.go`
-  `NewUSCoreMapper`, `IdentifierSystemMap["MR"]`)** — the one error left in
+- [x] **Decide the default MRN identifier system (`pkg/fhir/mapper.go`
+  `NewUSCoreMapper`, `IdentifierSystemMap["MR"]`)** — closed 2026-12-03 by
+  [MR !343](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/343) (`8011f7606`): Cody chose the source namespace. No
+  migration was needed, because no fi-fhir server holds real data and the
+  Patient conditional-update key did not change. As written: the one error
+  left in
   the official-validator ledger. An `MR` identifier with no assigning
   authority is emitted under `http://hospital.example.org/mrn`, an example
   URL, in any deployment whose profile configures no authority. It is part
@@ -1387,7 +1467,8 @@ non-draft MR here, today onto a hollow proof: no); the hub's
 project: yes, after the proof fix); main-pipeline dedup
 (`validated_tree_skip.sh` trusts any green train pipeline and would have
 skipped main's only full proof on three of the four merges: no until the
-train mints real API proofs and the script checks the pipeline source);
+train mints real API proofs and the script checks the pipeline source; both
+hold since 2026-12-03, [MR !345](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/345));
 window 1 (a wider window needs an operator checkout of this repository and a
 loom-core change: no); the budget overlay (never the constraint: keep); and
 roadmap carding (`intake.carding.target_projects` does not list this

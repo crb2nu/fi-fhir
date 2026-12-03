@@ -1,0 +1,1 @@
+- CI: `test:capture-redactor` sources `scripts/ci/validated_tree_gate.sh`, so on a `main` push pipeline it ends green without re-running when the merge train already proved the same tree, like the other test jobs. It ran in full on `main` until now only because its branch was cut before the gate existed.
