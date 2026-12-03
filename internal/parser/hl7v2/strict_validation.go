@@ -135,6 +135,16 @@ func (p *Parser) validateStrictA01Structure(msg *Message) error {
 			continue
 		}
 
+		// A segment the profile names in ignored_segments is admitted,
+		// recorded, and removed before mapping (withoutIgnoredSegments). Any
+		// other segment still needs the blanket UnknownSegments tolerance,
+		// which the executable profile compiler refuses.
+		if p.profile.IsSegmentIgnored(segmentID) {
+			p.recordIgnoredSegment(i, msg.Segments[i])
+			nteAnchor = ""
+			continue
+		}
+
 		if !p.strictToleranceEnabled(func(t *profile.ToleranceConfig) bool {
 			return t.UnknownSegments
 		}) {
@@ -171,8 +181,9 @@ func (p *Parser) validateStrictA01Structure(msg *Message) error {
 
 // The executable A01 v1 subset is intentionally narrower than the complete
 // ADT_A01 standard structure. It supports MSH -> EVN -> PID -> [PV1], plus NTE
-// runs attached directly to PID or PV1. Everything else requires the explicit
-// UnknownSegments tolerance and remains semantically ignored by this parser.
+// runs attached directly to PID or PV1. A segment the source profile names in
+// IgnoredSegments is admitted, warned about and dropped; everything else
+// requires the explicit UnknownSegments tolerance.
 func strictA01CoreSegmentOrder(segmentID string) (int, bool) {
 	switch segmentID {
 	case "MSH":

@@ -264,6 +264,66 @@ hl7v2:
 | `nte_anywhere` | Allow NTE segments after any segment |
 | `extra_components` | Ignore extra components beyond expected |
 | `unknown_segments` | Pass through unknown segments as raw |
+| `ignored_segments` | Named segments the production ADT kernel admits and drops (below) |
+
+### Segments the kernel ignores
+
+The durable engine (MLLP, HTTP ingress and batch ingestion) runs a narrower
+profile than the CLI: the executable v1 subset, stored as JSON with the
+tolerance under `hl7v2.tolerance`. It admits ADT^A01 frames whose segments are
+MSH, EVN, PID, PV1 and NTE (directly after PID or PV1). Every other segment is
+refused by default: the frame is answered `AR` (`CR` in commit-acknowledgment
+mode), HTTP ingress answers 422 `INVALID_HL7V2_MESSAGE`, and batch ingestion
+quarantines the object. The blanket `unknown_segments`, `nte_anywhere`,
+`extra_components` and `non_standard_delimiters` switches are refused when the
+profile compiles.
+
+To admit a real feed that carries more, name the extra segments:
+
+```yaml
+hl7v2:
+  default_version: "2.5.1"
+  timezone: America/New_York
+  tolerance:
+    ignored_segments: [NK1, IN1, IN2, GT1, PD1, AL1, DG1, OBX, ROL, ZPI]
+  event_classifications:
+    - message_type: ADT^A01
+      event_type: patient_admit
+      priority: 1
+```
+
+The rule is **no silent ignore: a segment is ignored only when the profile
+names it, and every ignored segment is recorded on the message.**
+
+- **Opt-in per profile.** A profile without the list behaves exactly as
+  before. An absent list, `null` and `[]` mean the same thing.
+- **Named, not blanket.** Names are exact segment IDs (three characters, an
+  uppercase letter then uppercase letters or digits; Z-segments by their full
+  name). A segment that is neither admitted nor listed is still refused, with
+  the same acknowledgement as before. Listing NK1 alone does not admit a frame
+  that also carries IN1.
+- **Recorded.** Each ignored segment adds one `IGNORED_SEGMENT` warning
+  (stage `syntactic`) to the message's diagnostics, with the path
+  `segments[<position>].<ID>`, where the position counts from 0 at MSH. Two
+  NK1 segments give two warnings. The warning names the segment and its
+  position, never its content. Diagnostics are stored with the admitted event
+  in the message lineage that the operator control plane reads; the canonical
+  event itself does not carry parse warnings.
+- **Ignored means ignored.** The kernel removes ignored segments before
+  mapping, so their content never reaches the canonical event or the FHIR
+  delivery. Mapping NK1 to RelatedPerson or IN1 to Coverage is a separate,
+  later feature.
+- **NTE still needs an anchor.** An NTE directly after an ignored segment is
+  refused, as it is after any segment other than PID or PV1.
+
+The compiler refuses a malformed list as an invalid profile at
+`hl7v2.tolerance.ignored_segments`: a name that is not three uppercase
+characters, a duplicate, or more than 32 names. It refuses MSH, EVN, PID, PV1
+and NTE as unsupported, because ignoring a segment the kernel reads is a
+different feature. The IDE's session preview and the browser playground parse
+without the strict segment check, so they accept the list but neither refuse
+nor warn. A stream capture stores what the capture redactor returns for the
+whole frame, ignored segments included.
 
 ## Z-Segment Configuration
 

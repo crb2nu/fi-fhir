@@ -50,6 +50,22 @@ type storedToleranceV1 struct {
 	ExtraComponents       bool     `json:"extra_components"`
 	UnknownSegments       bool     `json:"unknown_segments"`
 	NonStandardDelimiters bool     `json:"non_standard_delimiters"`
+	IgnoredSegments       []string `json:"ignored_segments,omitempty"`
+}
+
+// maxIgnoredSegments bounds hl7v2.tolerance.ignored_segments. A real ADT feed
+// carries a dozen or so segment types beyond the admitted set; 32 leaves room
+// for vendor Z-segments without making the list a substitute for the blanket
+// unknown_segments tolerance the compiler refuses.
+const maxIgnoredSegments = 32
+
+var ignoredSegmentNamePattern = regexp.MustCompile(`^[A-Z][A-Z0-9]{2}$`)
+
+// kernelSegments are the segments the executable A01 kernel admits and reads.
+// Ignoring one of them would change what the kernel maps, which is a different
+// feature from admitting content it never maps, so the compiler refuses it.
+var kernelSegments = map[string]struct{}{
+	"MSH": {}, "EVN": {}, "PID": {}, "PV1": {}, "NTE": {},
 }
 
 type storedEventClassRuleV1 struct {
@@ -215,6 +231,7 @@ func validateStoredSourceProfileKeys(raw []byte) error {
 				"extra_components",
 				"unknown_segments",
 				"non_standard_delimiters",
+				"ignored_segments",
 			); err != nil {
 				return err
 			}
@@ -323,6 +340,41 @@ func compileToleranceV1(stored *storedToleranceV1) (*profile.ToleranceConfig, er
 		}
 		seen[segment] = struct{}{}
 		compiled.MissingSegments = append(compiled.MissingSegments, segment)
+	}
+	ignored, err := compileIgnoredSegmentsV1(stored.IgnoredSegments)
+	if err != nil {
+		return nil, err
+	}
+	compiled.IgnoredSegments = ignored
+	return compiled, nil
+}
+
+// compileIgnoredSegmentsV1 validates the named ignored-segment list. Absent,
+// null and [] all compile to nil: the default stays "refuse every segment
+// outside the admitted set". A malformed list is invalid; naming a segment the
+// kernel itself admits is valid authoring outside the v1 subset.
+func compileIgnoredSegmentsV1(stored []string) ([]string, error) {
+	if len(stored) == 0 {
+		return nil, nil
+	}
+	const path = "hl7v2.tolerance.ignored_segments"
+	if len(stored) > maxIgnoredSegments {
+		return nil, invalidSourceProfile(path)
+	}
+	seen := make(map[string]struct{}, len(stored))
+	compiled := make([]string, 0, len(stored))
+	for _, segment := range stored {
+		if !ignoredSegmentNamePattern.MatchString(segment) {
+			return nil, invalidSourceProfile(path)
+		}
+		if _, duplicate := seen[segment]; duplicate {
+			return nil, invalidSourceProfile(path)
+		}
+		if _, consumed := kernelSegments[segment]; consumed {
+			return nil, unsupportedSourceProfile(path)
+		}
+		seen[segment] = struct{}{}
+		compiled = append(compiled, segment)
 	}
 	return compiled, nil
 }

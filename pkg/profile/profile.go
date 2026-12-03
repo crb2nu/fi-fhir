@@ -64,6 +64,26 @@ type ToleranceConfig struct {
 	ExtraComponents       bool     `yaml:"extra_components" json:"extra_components"`
 	UnknownSegments       bool     `yaml:"unknown_segments" json:"unknown_segments"`
 	NonStandardDelimiters bool     `yaml:"non_standard_delimiters" json:"non_standard_delimiters"`
+	// IgnoredSegments names, by exact segment ID, the segments the strict
+	// ADT^A01 kernel admits and drops: each occurrence is removed before
+	// mapping and recorded as an IGNORED_SEGMENT warning. Unlike
+	// UnknownSegments it is a named list, so an unlisted segment is still
+	// refused. It has no effect on non-strict parsing.
+	IgnoredSegments []string `yaml:"ignored_segments,omitempty" json:"ignored_segments,omitempty"`
+}
+
+// IsSegmentIgnored reports whether segmentID is on the profile's
+// ignored-segment list.
+func (p *SourceProfile) IsSegmentIgnored(segmentID string) bool {
+	if p == nil || p.HL7v2 == nil || p.HL7v2.Tolerate == nil {
+		return false
+	}
+	for _, ignored := range p.HL7v2.Tolerate.IgnoredSegments {
+		if ignored == segmentID {
+			return true
+		}
+	}
+	return false
 }
 
 // DatatypeConfig controls version-aware datatype parsing.

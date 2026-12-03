@@ -362,6 +362,7 @@ func (p *Parser) parseRaw(raw string) (*Message, error) {
 		if err := p.validateStrictParsedA01(msg); err != nil {
 			return nil, err
 		}
+		msg.Segments = p.withoutIgnoredSegments(msg.Segments)
 	}
 
 	return msg, nil
