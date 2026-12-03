@@ -269,13 +269,24 @@ instead of the pasted-sample redactor. A captured sample is never retained:
 written. The pasted-sample redactor, `redactHL7v2`, is unchanged, and
 `TestRedactHL7v2_BehaviourPin` pins its exact output.
 
-The capture redactor masks every field that names, locates, contacts, dates, or
-numbers a person — the patient, the next of kin and associated parties, the
-insured, the guarantor, and their employers and household — and every person
-name in these segments whoever it belongs to; the whole of MRG, which is the
-patient's prior identity; and PV1's visit numbers. These are the HIPAA Safe
-Harbor identifier categories (names, geography below the state, dates,
-telephone and fax, email, SSN, MRN, health plan beneficiary, account,
+The capture redactor works segment by segment, in three ways: a **table** of
+segments whose listed fields are masked, a short **pass-through** list of
+segments left untouched, and **default deny** for every other segment.
+
+The table masks every field that names, locates, contacts, dates, or numbers a
+person — the patient, the next of kin and associated parties, the insured, the
+guarantor, and their employers and household — and every person name whoever
+it belongs to (attending, referring, consulting and admitting doctors, the
+operator, contacts); the whole of MRG, which is the patient's prior identity;
+every date or time of the patient's care, the message and event timestamps
+(MSH-7, EVN-2, EVN-6) included, because in an ADT message they are the
+admission or discharge time; every location of the patient inside a facility
+(PV1-3 and the other PV1/PV2 locations); and clinical free text and result
+values (OBX-5, NTE-3, AL1-5, DG1-4, PR1-4, and PV2's reasons and
+descriptions), which can name anyone. Fields whose content the standard leaves
+to the site (MSH-8, OBX-13, OBX-20 to OBX-22) are masked too. These cover the
+HIPAA Safe Harbor identifier categories (names, geography below the state,
+dates, telephone and fax, email, SSN, MRN, health plan beneficiary, account,
 certificate and licence numbers, and any other unique identifying number).
 Rules:
 
@@ -289,33 +300,73 @@ Rules:
   declares another one is masked by field rather than passed through — and
   also on `|`, because `redactHL7v2` masks a literal `PID|` line whatever MSH-1
   says, and the superset holds for that line too.
-- Fields that identify the payer's organisation and product (IN1-2 through
-  IN1-5, IN1-7, IN2-25, IN2-58) are kept: they name no person, and a profile
-  maps them to Coverage.
+- Codes, organisations, amounts, and flags are kept: they name no person, and
+  a profile maps them. That includes the fields that identify the payer's
+  organisation and product (IN1-2 through IN1-5, IN1-7, IN2-25, IN2-58), the
+  sending and receiving application and facility (MSH-3 to MSH-6, EVN-7), and
+  MSH-9 to MSH-12 (message type, control ID, processing ID, version), which a
+  Preview run needs to classify and identify the message.
+- **Past the standard's field count.** In a table segment, every field past its
+  HL7 v2.5.1 field count is masked: a later version appends person fields
+  (PID-40, Patient Telecommunication Information, in v2.7) that this table has
+  not judged.
+- **Default deny.** A segment that is neither in the table nor on the
+  pass-through list — every Z-segment, ORC, OBR, IN3, UB1, UB2, PDA, IAM, CON,
+  and anything a vendor invents — has every non-empty field after its name
+  masked; empty fields stay empty, so the shape survives. A line that is not a
+  segment at all (no field separator after a three-character name) is replaced
+  by `REDACTED` whole.
 
-The table, HL7 v2.5.1 field numbers and names (113 fields):
+**Pass-through:** `SFT` — it describes the sending software (vendor
+organisation, version, product name, binary ID, product information, install
+date) and by definition carries no person data.
+
+The table, HL7 v2.5.1 field numbers and names (201 fields):
 
 | Segment | Masked fields |
 |---|---|
-| PID (17) | 2 Patient ID · 3 Patient Identifier List · 4 Alternate Patient ID · 5 Patient Name · 6 Mother's Maiden Name · 7 Date/Time of Birth · 9 Patient Alias · 11 Patient Address · 12 County Code · 13 Phone Number - Home · 14 Phone Number - Business · 18 Patient Account Number · 19 SSN Number - Patient · 20 Driver's License Number - Patient · 21 Mother's Identifier · 23 Birth Place · 29 Patient Death Date and Time |
+| MSH (2) | 7 Date/Time Of Message · 8 Security |
+| EVN (4) | 2 Recorded Date/Time · 3 Date/Time Planned Event · 5 Operator ID · 6 Event Occurred |
+| PID (18) | 2 Patient ID · 3 Patient Identifier List · 4 Alternate Patient ID · 5 Patient Name · 6 Mother's Maiden Name · 7 Date/Time of Birth · 9 Patient Alias · 11 Patient Address · 12 County Code · 13 Phone Number - Home · 14 Phone Number - Business · 18 Patient Account Number · 19 SSN Number - Patient · 20 Driver's License Number - Patient · 21 Mother's Identifier · 23 Birth Place · 29 Patient Death Date and Time · 33 Last Update Date/Time |
+| PD1 (6) | 4 Patient Primary Care Provider Name and ID No. · 10 Duplicate Patient · 13 Protection Indicator Effective Date · 14 Place of Worship · 17 Immunization Registry Status Effective Date · 18 Publicity Code Effective Date |
+| ROL (5) | 4 Role Person · 5 Role Begin Date/Time · 6 Role End Date/Time · 11 Office/Home Address/Birthplace · 12 Phone |
 | NK1 (16) | 2 Name · 4 Address · 5 Phone Number · 6 Business Phone Number · 8 Start Date · 9 End Date · 12 Associated Parties Employee Number · 13 Organization Name - NK1 · 16 Date/Time of Birth · 26 Mother's Maiden Name · 30 Contact Person's Name · 31 Contact Person's Telephone Number · 32 Contact Person's Address · 33 Associated Party's Identifiers · 37 Contact Person Social Security Number · 38 Next of Kin Birth Place |
-| IN1 (21) | 6 Insurance Co Contact Person · 8 Group Number · 9 Group Name · 10 Insured's Group Emp ID · 11 Insured's Group Emp Name · 12 Plan Effective Date · 13 Plan Expiration Date · 14 Authorization Information · 16 Name Of Insured · 18 Insured's Date Of Birth · 19 Insured's Address · 24 Notice Of Admission Date · 26 Report Of Eligibility Date · 28 Pre-Admit Cert (PAC) · 29 Verification Date/Time · 30 Verification By · 36 Policy Number · 44 Insured's Employer's Address · 49 Insured's ID Number · 51 Signature Code Date · 52 Insured's Birth Place |
-| IN2 (26) | 1 Insured's Employee ID · 2 Insured's Social Security Number · 3 Insured's Employer's Name and ID · 6 Medicare Health Ins Card Number · 7 Medicaid Case Name · 8 Medicaid Case Number · 9 Military Sponsor Name · 10 Military ID Number · 13 Military Station · 17 Military Retire Date · 22 Special Coverage Approval Name · 26 Payor Subscriber ID · 40 Mother's Maiden Name · 44 Insured's Employment Start Date · 45 Employment Stop Date · 49 Employer Contact Person Name · 50 Employer Contact Person Phone Number · 52 Insured's Contact Person's Name · 53 Insured's Contact Person Phone Number · 55 Relationship to the Patient Start Date · 56 Relationship to the Patient Stop Date · 61 Patient Member Number · 63 Insured's Phone Number - Home · 64 Insured's Employer Phone Number · 69 Insured Organization Name and ID · 70 Insured Employer Organization Name and ID |
+| PV1 (20) | 3 Assigned Patient Location · 5 Preadmit Number · 6 Prior Patient Location · 7 Attending Doctor · 8 Referring Doctor · 9 Consulting Doctor · 11 Temporary Location · 17 Admitting Doctor · 19 Visit Number · 20 Financial Class · 25 Contract Effective Date · 30 Transfer to Bad Debt Date · 35 Delete Account Date · 37 Discharged to Location · 42 Pending Location · 43 Prior Temporary Location · 44 Admit Date/Time · 45 Discharge Date/Time · 50 Alternate Visit ID · 52 Other Healthcare Provider |
+| PV2 (18) | 1 Prior Pending Location · 3 Admit Reason · 4 Transfer Reason · 5 Patient Valuables · 6 Patient Valuables Location · 8 Expected Admit Date/Time · 9 Expected Discharge Date/Time · 12 Visit Description · 13 Referral Source Code · 14 Previous Service Date · 17 Purge Status Date · 26 Previous Treatment Date · 28 Signature on File Date · 29 First Similar Illness Date · 33 Expected Surgery Date and Time · 46 Patient Status Effective Date · 47 Expected LOA Return Date/Time · 48 Expected Pre-admission Testing Date/Time |
+| DB1 (5) | 3 Disabled Person Identifier · 5 Disability Start Date · 6 Disability End Date · 7 Disability Return to Work Date · 8 Disability Unable to Work Date |
+| OBX (9) | 5 Observation Value · 13 User Defined Access Checks · 14 Date/Time of the Observation · 16 Responsible Observer · 19 Date/Time of the Analysis · 20 Reserved for harmonization with V2.6 · 21 Reserved for harmonization with V2.6 · 22 Reserved for harmonization with V2.6 · 25 Performing Organization Medical Director |
+| AL1 (2) | 5 Allergy Reaction Code · 6 Identification Date |
+| DG1 (4) | 4 Diagnosis Description · 5 Diagnosis Date/Time · 16 Diagnosing Clinician · 19 Attestation Date/Time |
+| DRG (1) | 2 DRG Assigned Date/Time |
+| PR1 (5) | 4 Procedure Description · 5 Procedure Date/Time · 8 Anesthesiologist · 11 Surgeon · 12 Procedure Practitioner |
 | GT1 (24) | 2 Guarantor Number · 3 Guarantor Name · 4 Guarantor Spouse Name · 5 Guarantor Address · 6 Guarantor Ph Num - Home · 7 Guarantor Ph Num - Business · 8 Guarantor Date/Time Of Birth · 12 Guarantor SSN · 13 Guarantor Date - Begin · 14 Guarantor Date - End · 16 Guarantor Employer Name · 17 Guarantor Employer Address · 18 Guarantor Employer Phone Number · 19 Guarantor Employee ID Number · 21 Guarantor Organization Name · 24 Guarantor Death Date And Time · 29 Guarantor Employer ID Number · 31 Guarantor Hire Effective Date · 32 Employment Stop Date · 42 Mother's Maiden Name · 45 Contact Person's Name · 46 Contact Person's Telephone Number · 51 Guarantor Employer's Organization Name · 56 Guarantor Birth Place |
+| IN1 (21) | 6 Insurance Co Contact Person · 8 Group Number · 9 Group Name · 10 Insured's Group Emp ID · 11 Insured's Group Emp Name · 12 Plan Effective Date · 13 Plan Expiration Date · 14 Authorization Information · 16 Name Of Insured · 18 Insured's Date Of Birth · 19 Insured's Address · 24 Notice Of Admission Date · 26 Report Of Eligibility Date · 28 Pre-Admit Cert (PAC) · 29 Verification Date/Time · 30 Verification By · 36 Policy Number · 44 Insured's Employer's Address · 49 Insured's ID Number · 51 Signature Code Date · 52 Insured's Birth Place |
+| IN2 (27) | 1 Insured's Employee ID · 2 Insured's Social Security Number · 3 Insured's Employer's Name and ID · 6 Medicare Health Ins Card Number · 7 Medicaid Case Name · 8 Medicaid Case Number · 9 Military Sponsor Name · 10 Military ID Number · 12 Military Organization · 13 Military Station · 17 Military Retire Date · 22 Special Coverage Approval Name · 26 Payor Subscriber ID · 40 Mother's Maiden Name · 44 Insured's Employment Start Date · 45 Employment Stop Date · 49 Employer Contact Person Name · 50 Employer Contact Person Phone Number · 52 Insured's Contact Person's Name · 53 Insured's Contact Person Phone Number · 55 Relationship to the Patient Start Date · 56 Relationship to the Patient Stop Date · 61 Patient Member Number · 63 Insured's Phone Number - Home · 64 Insured's Employer Phone Number · 69 Insured Organization Name and ID · 70 Insured Employer Organization Name and ID |
+| ACC (6) | 1 Accident Date/Time · 3 Accident Location · 7 Entered By · 8 Accident Description · 9 Brought In By · 11 Accident Address |
 | MRG (7) | 1 Prior Patient Identifier List · 2 Prior Alternate Patient ID · 3 Prior Patient Account Number · 4 Prior Patient ID · 5 Prior Visit Number · 6 Prior Alternate Visit ID · 7 Prior Patient Name |
-| PV1 (2) | 19 Visit Number · 50 Alternate Visit ID |
+| NTE (1) | 3 Comment |
 
-`session.CaptureRedactedFields` is this table in code;
-`TestCaptureRedactedFieldsMatchesThePublishedTable` holds the two equal, and
+`session.CaptureRedactedFields` is this table in code and
+`session.CapturePassThroughSegments` is the pass-through list;
+`TestCaptureRedactedFieldsMatchesThePublishedTable` reads both out of this
+document and holds them equal to the code, and
 `TestRedactCapturedHL7v2_MasksEveryTableField` puts a synthetic value in every
-field of the seven segments and requires every listed field masked with no
+field of the table's segments and requires every listed field masked with no
 fragment surviving, and every other field unchanged.
+`TestRedactCapturedHL7v2_DefaultDenyMasksEveryUnlistedSegment` is the default
+deny's proof, and `make capture-redactor-negative-control` (CI job
+`test:capture-redactor`) requires it to fail when the `capturedenyleak` build
+tag turns default deny off.
 
-**What is not masked, and why a captured sample is still PHI.** Everything
-outside the table passes through: MSH and EVN timestamps, the rest of PV1 and
-all of PV2 (admission and discharge dates, attending clinicians),
-ORC/OBR/OBX/NTE (orders, results, free text), DG1, AL1, and every Z-segment.
-Free text can name anyone. A captured sample is therefore **minimised, not
+**What a redacted sample can still do, and why it is still PHI.** MSH keeps its
+encoding characters, applications, facilities, message type, control ID and
+version, PV1-2 (patient class) survives, and every masked field keeps its
+position, so a captured ADT^A01 still parses, classifies as an inpatient admit,
+and runs in Preview (`TestRedactCapturedHL7v2_RedactedSampleStillRuns`); the
+values a profile would read from masked fields read `REDACTED` there. What
+survives is codes and organisations, but codes are clinical facts about the
+patient and the redactor cannot vouch for what a sender put in a coded field's
+text component. A captured sample is therefore **minimised, not
 de-identified**: it stays in the session under the session's own retention
 (`purge_after`, above) and is treated as PHI everywhere the session is.
 
