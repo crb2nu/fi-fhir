@@ -53,7 +53,8 @@
     nteAnywhere: false,
     extraComponents: false,
     unknownSegments: false,
-    nonStandardDelimiters: false
+    nonStandardDelimiters: false,
+    ignoredSegments: []
   };
 
   // Common segments first, then any custom segments already tolerated, so
@@ -118,9 +119,7 @@
   }
 
   // Toggle boolean options
-  function toggleOption(key: keyof typeof tolerance) {
-    if (key === 'missingSegments') return;
-
+  function toggleOption(key: ParsingOptionKey) {
     profileStore.updateLocal({
       hl7v2: {
         defaultVersion: hl7v2?.defaultVersion || '2.5.1',

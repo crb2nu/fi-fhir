@@ -356,7 +356,8 @@ function mergeHL7v2Config(
       nteAnywhere: false,
       extraComponents: false,
       unknownSegments: false,
-      nonStandardDelimiters: false
+      nonStandardDelimiters: false,
+      ignoredSegments: []
     },
     eventClassifications: []
   };
@@ -366,7 +367,8 @@ function mergeHL7v2Config(
     nteAnywhere: false,
     extraComponents: false,
     unknownSegments: false,
-    nonStandardDelimiters: false
+    nonStandardDelimiters: false,
+    ignoredSegments: []
   };
 
   return {
@@ -378,7 +380,10 @@ function mergeHL7v2Config(
       extraComponents: changes.tolerance?.extraComponents ?? baseTolerance.extraComponents,
       unknownSegments: changes.tolerance?.unknownSegments ?? baseTolerance.unknownSegments,
       nonStandardDelimiters:
-        changes.tolerance?.nonStandardDelimiters ?? baseTolerance.nonStandardDelimiters
+        changes.tolerance?.nonStandardDelimiters ?? baseTolerance.nonStandardDelimiters,
+      // The Studio has no control for this list; keep the stored one unless
+      // a change names it explicitly.
+      ignoredSegments: changes.tolerance?.ignoredSegments ?? baseTolerance.ignoredSegments ?? []
     },
     eventClassifications: changes.eventClassifications
       ? changes.eventClassifications.map((ec) => ({
@@ -488,7 +493,8 @@ function toHL7v2Input(hl7v2: SourceProfile['hl7v2'] | null | undefined): Hl7v2Co
     nteAnywhere: false,
     extraComponents: false,
     unknownSegments: false,
-    nonStandardDelimiters: false
+    nonStandardDelimiters: false,
+    ignoredSegments: []
   };
   return {
     defaultVersion: hl7v2.defaultVersion,
@@ -498,7 +504,8 @@ function toHL7v2Input(hl7v2: SourceProfile['hl7v2'] | null | undefined): Hl7v2Co
       nteAnywhere: tolerance.nteAnywhere,
       extraComponents: tolerance.extraComponents,
       unknownSegments: tolerance.unknownSegments,
-      nonStandardDelimiters: tolerance.nonStandardDelimiters
+      nonStandardDelimiters: tolerance.nonStandardDelimiters,
+      ignoredSegments: tolerance.ignoredSegments ?? []
     },
     eventClassifications: hl7v2.eventClassifications.map((ec) => ({
       messageType: ec.messageType,

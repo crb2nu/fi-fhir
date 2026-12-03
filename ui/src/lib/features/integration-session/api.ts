@@ -295,8 +295,10 @@ async function updateSessionProfile(sessionId: string, profile: SourceProfile): 
   });
 }
 
-function projectExecutableProfile(profile: SourceProfile): Record<string, unknown> {
+// Exported for tests; the session profile content is this JSON.
+export function projectExecutableProfile(profile: SourceProfile): Record<string, unknown> {
   const hl7v2 = profile.hl7v2;
+  const ignoredSegments = hl7v2?.tolerance?.ignoredSegments ?? [];
   return {
     hl7v2: {
       default_version: hl7v2?.defaultVersion || '2.5.1',
@@ -306,7 +308,8 @@ function projectExecutableProfile(profile: SourceProfile): Record<string, unknow
         nte_anywhere: hl7v2?.tolerance?.nteAnywhere ?? false,
         extra_components: hl7v2?.tolerance?.extraComponents ?? false,
         unknown_segments: hl7v2?.tolerance?.unknownSegments ?? false,
-        non_standard_delimiters: hl7v2?.tolerance?.nonStandardDelimiters ?? false
+        non_standard_delimiters: hl7v2?.tolerance?.nonStandardDelimiters ?? false,
+        ...(ignoredSegments.length > 0 ? { ignored_segments: [...ignoredSegments] } : {})
       },
       event_classifications: (hl7v2?.eventClassifications || []).map((classification) => ({
         message_type: classification.messageType,

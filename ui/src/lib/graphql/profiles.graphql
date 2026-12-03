@@ -17,6 +17,7 @@ fragment ToleranceFields on ToleranceConfig {
   extraComponents
   unknownSegments
   nonStandardDelimiters
+  ignoredSegments
 }
 
 fragment HL7v2ConfigFields on HL7v2Config {

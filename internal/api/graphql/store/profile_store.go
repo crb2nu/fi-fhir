@@ -81,6 +81,7 @@ type ToleranceConfig struct {
 	ExtraComponents       bool     `json:"extra_components"`
 	UnknownSegments       bool     `json:"unknown_segments"`
 	NonStandardDelimiters bool     `json:"non_standard_delimiters"`
+	IgnoredSegments       []string `json:"ignored_segments,omitempty"`
 }
 
 // EventClassRule maps message types to semantic event types.

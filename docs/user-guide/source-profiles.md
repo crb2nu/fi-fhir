@@ -325,6 +325,12 @@ without the strict segment check, so they accept the list but neither refuse
 nor warn. A stream capture stores what the capture redactor returns for the
 whole frame, ignored segments included.
 
+The Mapping Studio keeps the list, in order, when it loads, edits and saves a
+profile, and shows it in the YAML view, but it has no control to edit it: edit
+`ignored_segments` as YAML. The `updateProfile` mutation keeps the stored list
+when `tolerance.ignoredSegments` is omitted and clears it on an explicit `[]`;
+the names are checked when the profile compiles, not when it is saved.
+
 ## Z-Segment Configuration
 
 Handle custom (vendor-specific) Z-segments:

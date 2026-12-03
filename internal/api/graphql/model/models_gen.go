@@ -1683,6 +1683,7 @@ type ToleranceConfig struct {
 	ExtraComponents       bool     `json:"extraComponents"`
 	UnknownSegments       bool     `json:"unknownSegments"`
 	NonStandardDelimiters bool     `json:"nonStandardDelimiters"`
+	IgnoredSegments       []string `json:"ignoredSegments"`
 }
 
 type ToleranceConfigInput struct {
@@ -1691,6 +1692,7 @@ type ToleranceConfigInput struct {
 	ExtraComponents       *bool    `json:"extraComponents,omitempty"`
 	UnknownSegments       *bool    `json:"unknownSegments,omitempty"`
 	NonStandardDelimiters *bool    `json:"nonStandardDelimiters,omitempty"`
+	IgnoredSegments       []string `json:"ignoredSegments,omitempty"`
 }
 
 type UpdateConnectionInput struct {

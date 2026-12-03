@@ -13,6 +13,8 @@ export type HL7ProfileDraft = {
     extraComponents: boolean;
     unknownSegments: boolean;
     nonStandardDelimiters: boolean;
+    /** hl7v2.tolerance.ignored_segments; carried through, not edited here. */
+    ignoredSegments?: string[];
   };
   identifiers: {
     validation: {

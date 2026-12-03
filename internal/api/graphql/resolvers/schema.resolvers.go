@@ -1144,7 +1144,7 @@ func (r *mutationResolver) UpdateProfile(ctx context.Context, id string, input m
 	}
 
 	// Convert GraphQL config to JSON
-	configJSON, err := convertGraphQLConfigToJSON(input)
+	configJSON, err := convertGraphQLConfigToJSON(input, existing.Config)
 	if err != nil {
 		return nil, fmt.Errorf("convert config: %w", err)
 	}

@@ -508,9 +508,13 @@ func convertHL7v2Config(cfg *store.HL7v2Config) *model.HL7v2Config {
 			ExtraComponents:       cfg.Tolerance.ExtraComponents,
 			UnknownSegments:       cfg.Tolerance.UnknownSegments,
 			NonStandardDelimiters: cfg.Tolerance.NonStandardDelimiters,
+			IgnoredSegments:       cfg.Tolerance.IgnoredSegments,
 		}
 		if result.Tolerance.MissingSegments == nil {
 			result.Tolerance.MissingSegments = []string{}
+		}
+		if result.Tolerance.IgnoredSegments == nil {
+			result.Tolerance.IgnoredSegments = []string{}
 		}
 	}
 
@@ -620,7 +624,11 @@ func convertTerminologyConfig(cfg *store.TerminologyConfig) *model.TerminologyCo
 }
 
 // convertGraphQLConfigToJSON converts GraphQL input types to JSON for storage.
-func convertGraphQLConfigToJSON(input model.UpdateProfileInput) (json.RawMessage, error) {
+// The input replaces the stored config, with one exception: when the input
+// carries a tolerance block that omits ignoredSegments, the list stored in
+// existing is kept, so a client that does not know the field (the Studio
+// has no control for it) cannot drop it. An explicit empty list clears it.
+func convertGraphQLConfigToJSON(input model.UpdateProfileInput, existing json.RawMessage) (json.RawMessage, error) {
 	config := store.ProfileConfig{}
 
 	if input.Hl7v2 != nil {
@@ -647,6 +655,11 @@ func convertGraphQLConfigToJSON(input model.UpdateProfileInput) (json.RawMessage
 			}
 			if input.Hl7v2.Tolerance.NonStandardDelimiters != nil {
 				config.HL7v2.Tolerance.NonStandardDelimiters = *input.Hl7v2.Tolerance.NonStandardDelimiters
+			}
+			if input.Hl7v2.Tolerance.IgnoredSegments != nil {
+				config.HL7v2.Tolerance.IgnoredSegments = input.Hl7v2.Tolerance.IgnoredSegments
+			} else {
+				config.HL7v2.Tolerance.IgnoredSegments = storedIgnoredSegments(existing)
 			}
 		}
 		if input.Hl7v2.EventClassifications != nil {
@@ -760,6 +773,23 @@ func convertGraphQLConfigToJSON(input model.UpdateProfileInput) (json.RawMessage
 	}
 
 	return json.Marshal(config)
+}
+
+// storedIgnoredSegments returns hl7v2.tolerance.ignored_segments from a
+// stored profile config, or nil when the config is absent, unreadable or
+// names none.
+func storedIgnoredSegments(existing json.RawMessage) []string {
+	if len(existing) == 0 {
+		return nil
+	}
+	var config store.ProfileConfig
+	if err := json.Unmarshal(existing, &config); err != nil {
+		return nil
+	}
+	if config.HL7v2 == nil || config.HL7v2.Tolerance == nil {
+		return nil
+	}
+	return config.HL7v2.Tolerance.IgnoredSegments
 }
 
 // incrementVersion increments a semantic version string (e.g., "1.0.0" -> "1.0.1").
