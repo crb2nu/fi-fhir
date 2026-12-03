@@ -31,9 +31,16 @@ type Fixture struct {
 	key                *rsa.PrivateKey
 	jwksURI            string
 	jwksRedirectTarget string
-	jwksDelay          time.Duration
+	jwksHold           bool
 
-	jwksRequests atomic.Int64
+	jwksRequests  atomic.Int64
+	jwksResponses atomic.Int64
+
+	// closed releases held key-set requests so Close does not wait on them.
+	closed      chan struct{}
+	closeOnce   sync.Once
+	jwksAborted chan struct{}
+	abortOnce   sync.Once
 }
 
 // New creates a TLS issuer with one RS256 signing key.
@@ -42,13 +49,19 @@ func New() (*Fixture, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generate OIDC test key: %w", err)
 	}
-	fixture := &Fixture{kid: "key-1", key: key}
+	fixture := &Fixture{
+		kid:         "key-1",
+		key:         key,
+		closed:      make(chan struct{}),
+		jwksAborted: make(chan struct{}),
+	}
 	fixture.server = httptest.NewTLSServer(http.HandlerFunc(fixture.serveHTTP))
 	return fixture, nil
 }
 
-// Close stops the issuer.
+// Close releases any held key-set request and stops the issuer.
 func (f *Fixture) Close() {
+	f.closeOnce.Do(func() { close(f.closed) })
 	f.server.Close()
 }
 
@@ -70,6 +83,17 @@ func (f *Fixture) Context() context.Context {
 // JWKSRequests returns the number of key-set fetches.
 func (f *Fixture) JWKSRequests() int64 {
 	return f.jwksRequests.Load()
+}
+
+// JWKSResponses returns the number of key-set fetches the issuer answered.
+func (f *Fixture) JWKSResponses() int64 {
+	return f.jwksResponses.Load()
+}
+
+// JWKSAborted is closed the first time a held key-set request ends because
+// the client abandoned it.
+func (f *Fixture) JWKSAborted() <-chan struct{} {
+	return f.jwksAborted
 }
 
 // Rotate installs a new signing key and key ID.
@@ -101,10 +125,13 @@ func (f *Fixture) SetJWKSRedirect(target string) {
 	f.mu.Unlock()
 }
 
-// SetJWKSDelay delays key responses until the request is canceled or elapsed.
-func (f *Fixture) SetJWKSDelay(delay time.Duration) {
+// HoldJWKS makes the issuer stall every key-set request: it never answers,
+// and the handler returns only when the client abandons the request or the
+// fixture is closed. The stall depends on no timer, so a slow runner cannot
+// end it early.
+func (f *Fixture) HoldJWKS() {
 	f.mu.Lock()
-	f.jwksDelay = delay
+	f.jwksHold = true
 	f.mu.Unlock()
 }
 
@@ -164,16 +191,15 @@ func (f *Fixture) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		f.mu.RLock()
 		kid := f.kid
 		publicKey := f.key.PublicKey
-		delay := f.jwksDelay
+		hold := f.jwksHold
 		f.mu.RUnlock()
-		if delay > 0 {
-			timer := time.NewTimer(delay)
-			defer timer.Stop()
+		if hold {
 			select {
 			case <-r.Context().Done():
-				return
-			case <-timer.C:
+				f.abortOnce.Do(func() { close(f.jwksAborted) })
+			case <-f.closed:
 			}
+			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -185,6 +211,7 @@ func (f *Fixture) serveHTTP(w http.ResponseWriter, r *http.Request) {
 				"e":   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(publicKey.E)).Bytes()),
 			}},
 		})
+		f.jwksResponses.Add(1)
 	default:
 		http.NotFound(w, r)
 	}
