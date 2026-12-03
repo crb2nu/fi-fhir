@@ -264,12 +264,18 @@ A capture taps the next messages one source admits, on any replica:
   captured; peek it instead.
 
 **Known limitation.** The v1 production kernel admits only ADT^A01-shaped
-frames with MSH, EVN, PID, and PV1 segments (plus NTE). A frame with NK1, IN1,
-or any other segment is answered `AR` and never durably accepted, so it is
-never captured: a capture of a real ADT feed that carries NK1 or IN1 stays
-armed with 0 captured until it expires. The capture dialog says so, and a row
-armed for 30 seconds with nothing captured repeats it. For such feeds, use a
-batch peek.
+frames with MSH, EVN, PID, and PV1 segments (plus NTE), and any segment the
+integration's source profile names in `hl7v2.tolerance.ignored_segments`
+(see [Source Profiles: segments the kernel ignores](source-profiles.md#segments-the-kernel-ignores)).
+A frame with NK1, IN1, or any other segment the profile does not name is
+answered `AR` (`CR` in commit-acknowledgment mode; HTTP ingress answers 422,
+batch ingestion quarantines the object) and never durably accepted, so it is
+never captured: under a profile without that list, a capture of a real ADT
+feed that carries NK1 or IN1 stays armed with 0 captured until it expires. The
+capture dialog says so, and a row armed for 30 seconds with nothing captured
+repeats it. List the feed's extra segments in the profile, or use a batch
+peek. A captured sample is the capture redactor's output of the whole frame,
+ignored segments included.
 
 ### Batch peek
 

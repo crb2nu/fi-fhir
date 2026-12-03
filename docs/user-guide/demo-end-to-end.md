@@ -19,7 +19,9 @@ Everything is LAN-only. Nothing in it is reachable from the internet.
 
 A batch file is one or more HL7v2 messages starting with `MSH`, separated by
 CR, LF or CRLF. The v1 kernel admits ADT^A01-shaped messages (MSH, EVN, PID,
-PV1, optional NTE); NK1 and IN1 segments are rejected, and an admit without a
+PV1, optional NTE); NK1 and IN1 segments are rejected unless the profile
+lists them in `hl7v2.tolerance.ignored_segments` (the `adt-east` profile does
+not), and an admit without a
 visit number in PV1-19 cannot be projected to FHIR. The `adt-east` profile
 the demo definition uses knows one assigning authority, `HOSP`, so patient
 and visit identifiers carry it. Two synthetic admits in the shape the batch

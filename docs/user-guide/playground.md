@@ -70,8 +70,13 @@ without PV1 fails), **ADT A01 over HTTP (tolerant)** (the same profile with a
 `MISSING_PV1` warning instead), and **ADT A01 by patient class** (classifies
 admits by PV1-2 and reads unzoned timestamps as `America/New_York`). The
 executable profile subset is the one the engine compiles: `ADT^A01`
-classification rules, PV1 tolerance and assigning-authority mapping. Any other
-profile section is reported as `PROFILE_UNSUPPORTED` rather than ignored.
+classification rules, PV1 tolerance, the `ignored_segments` list and
+assigning-authority mapping. Any other profile section is reported as
+`PROFILE_UNSUPPORTED` rather than ignored. The playground, like the IDE's
+session preview, parses without the production kernel's strict segment check,
+so it accepts NK1, IN1 and other segments with or without an
+`ignored_segments` list and records no `IGNORED_SEGMENT` warning; the list
+changes what the durable engine admits, not what the preview shows.
 
 ## The kernel's contract
 
