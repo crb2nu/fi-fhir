@@ -64,6 +64,9 @@ test:ui-e2e:
   needs:
     - job: test:binary
       artifacts: true
+    # Carries the merge-train proof (dotenv) to this job; absent off main.
+    - job: ci:validated-tree
+      optional: true
   services:
     - name: ${DOCKERHUB_CACHE_PREFIX}/library/postgres:16-alpine
       alias: postgres
@@ -98,6 +101,7 @@ test:ui-e2e:
     - npm i -g npm@${NPM_VERSION}
     - npm config set cache "${CI_PROJECT_DIR}/ui/.npm" --global
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - test -x bin/fi-fhir
     - bash ui/e2e/ci.sh
   artifacts:

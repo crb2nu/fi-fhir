@@ -104,6 +104,7 @@ test:e2e-legacy:
     PROOF_LOCAL: "see test/e2e/README.md for the service setup, then make test-e2e && make test-integration"
     PROOF_DOCS: "test/e2e/README.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     - curl --version >/dev/null 2>&1 || (apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*)
     - go build -o bin/fi-fhir ./cmd/fi-fhir

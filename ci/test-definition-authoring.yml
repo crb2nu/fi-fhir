@@ -24,6 +24,7 @@ test:definition-authoring:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... make definition-authoring"
     PROOF_DOCS: "docs/operations/CONNECTION-CATALOG.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard: every proof t.Skips without POSTGRES_TEST_URL outside
     # CI, so a renamed proof would make this job greener, not redder.

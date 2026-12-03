@@ -10,6 +10,7 @@ test:phi-audit:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... make phi-audit"
     PROOF_DOCS: "docs/operations/PHI-RETENTION.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     - >-
       go test -tags=integration

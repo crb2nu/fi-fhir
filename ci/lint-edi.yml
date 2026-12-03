@@ -11,6 +11,7 @@ lint:edi:
   variables:
     EDILINT_VERSION: v0.5.0
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - go install github.com/crb2nu/edilint/cmd/edilint@${EDILINT_VERSION}
     - $GOPATH/bin/edilint -v testdata/edi/*.edi
   allow_failure: false

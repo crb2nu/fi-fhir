@@ -31,6 +31,7 @@ test:wasm:
     - .go-image
     - .go-cache
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apk add --no-cache git make nodejs
     - node --version
     - make wasm-smoke WASM_COMMIT="${CI_COMMIT_SHA}"

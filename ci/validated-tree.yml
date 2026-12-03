@@ -1,0 +1,49 @@
+# Main-pipeline dedup after a merge-train proof.
+#
+# Every merge reaches main through the Mills merge train: the queue proves a
+# commit on mills-mq/train-<project>-<iid>-<sha8> (parents: main's tip and the
+# MR head) with an API pipeline carrying MILLS_MERGE_QUEUE=1, then merges the
+# MR. GitLab's merge commit has exactly that commit's tree, so main's push
+# pipeline used to re-run 60-80 minutes of proofs on bytes that passed them
+# minutes earlier, competing with the next train proof for runners.
+# Decision (Cody, 2026-12-03): "if we've proved the train out, the hash compare
+# is sufficient so skip main after". Ported from services/loom-core
+# scripts/ci/validated_tree_skip.sh; see that script's header for the
+# differences.
+#
+# How it works:
+#   * This job runs first on main's push pipelines only. On positive proof
+#     (merge tree == train commit tree, and that commit's last pipeline is a
+#     successful `api` pipeline on that train ref) it exports
+#     VALIDATED_TREE_PIPELINE/_REF/_COMMIT as dotenv variables. Anything else
+#     (tags, schedules, web/API runs, an API error, no ref, another tree)
+#     exports nothing and the pipeline runs in full.
+#   * Each job the train also runs sources scripts/ci/validated_tree_gate.sh
+#     as its first script line; with the variables present it prints one
+#     `validated-tree skip:` line and ends green. A job with its own `needs:`
+#     also needs this job (optional: true) to receive the variables.
+#   * Never skipped: build:docker, build:docker-ui and their trivy image scans
+#     (they build and scan the images deploy:docker* publish for Flux),
+#     deploy:*, mirror:github, radar-scan, test:benchmark,
+#     test:benchmark-durable, test:performance-profile, release:* (tags).
+#
+# Kill switch: set CI_VALIDATED_TREE_SKIP=false as a project CI/CD variable
+# (or a pipeline variable). One full run on demand: start a pipeline for main
+# from the UI or API; only `push` pipelines ever skip.
+# Docs: docs/operations/RUNBOOK.md "Main pipeline skips after a merge-train proof".
+ci:validated-tree:
+  stage: .pre
+  image: ${DOCKERHUB_CACHE_PREFIX}/library/golang:${GO_VERSION}
+  # The decision can only turn skipping off: a failure here leaves no
+  # variables behind, and every job runs in full.
+  allow_failure: true
+  timeout: 10 minutes
+  script:
+    - bash scripts/ci/validated_tree_skip.sh validated-tree.env
+  artifacts:
+    reports:
+      dotenv: validated-tree.env
+    expire_in: 1 week
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - when: never

@@ -47,6 +47,7 @@ test:chaos-recovery:
     POSTGRES_HOST_AUTH_METHOD: trust
     POSTGRES_TEST_URL: "postgres://testuser:testpass@postgres:5432/fi_fhir_chaos_recovery_test?sslmode=disable"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential && rm -rf /var/lib/apt/lists/*
     # Existence guard. Integration helpers t.Skipf rather than t.Fatalf when a
     # service is unreachable, so a renamed or deleted proof would make this job
@@ -204,6 +205,7 @@ test:e2e:
     FI_FHIR_METRICS_PORT: "19090"
     FI_FHIR_METRICS_ENDPOINT: "/metrics"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep build-essential curl && rm -rf /var/lib/apt/lists/*
     - go build -o bin/fi-fhir ./cmd/fi-fhir
     # The long-running server under test. No Compose file in this repository

@@ -1,6 +1,7 @@
 build:binary	build	false
 build:docker	build	false
 build:docker-ui	build	false
+ci:validated-tree	.pre	true
 deploy:docker	deploy	false
 deploy:docker-ui	deploy	false
 lint:contracts	lint	false

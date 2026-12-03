@@ -53,6 +53,7 @@ test:destination-transport:
     KAFKA_NUM_PARTITIONS: "1"
     KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard. Integration helpers t.Skipf rather than t.Fatalf when a
     # service is unreachable, so a renamed or deleted proof would make this job

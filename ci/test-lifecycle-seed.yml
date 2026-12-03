@@ -25,6 +25,7 @@ test:lifecycle-seed:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... make lifecycle-seed"
     PROOF_DOCS: "docs/operations/INTEGRATION-DEPLOYMENT-LIFECYCLE.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard. Every proof t.Skips without POSTGRES_TEST_URL outside
     # CI, so a renamed or deleted proof would make this job greener rather than

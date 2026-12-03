@@ -46,6 +46,7 @@ test:phi-retention-throughput:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... make phi-retention-throughput"
     PROOF_DOCS: "docs/operations/PHI-RETENTION.md (Throughput, The backlog gauge), .loom/40-decisions.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard. Integration helpers t.Skipf rather than t.Fatalf when a
     # service is unreachable, so a renamed or deleted proof would make this job

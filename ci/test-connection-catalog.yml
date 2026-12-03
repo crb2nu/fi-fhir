@@ -30,6 +30,7 @@ test:connection-catalog:
     PROOF_LOCAL: "POSTGRES_TEST_URL=... make connection-catalog"
     PROOF_DOCS: ".loom/38-connections-execution-specs.md"
   script:
+    - . scripts/ci/validated_tree_gate.sh
     - !reference [.integration-proof-toolchain, script]
     # Existence guard. Every proof t.Skips without POSTGRES_TEST_URL, so a
     # renamed or deleted proof would make this job greener rather than redder
