@@ -44,6 +44,7 @@
 .PHONY: verification-reads                                             # .loom/42 — E-2
 .PHONY: definition-authoring                                           # .loom/42 — E-1
 .PHONY: docs-diagrams                                                  # README diagram refresh
+.PHONY: adt-ignored-segments adt-ignored-segments-negative-control    # ADT admission — L14
 
 # Tool versions (update these when upgrading)
 GOLANGCI_LINT_VERSION := v2.12.2
@@ -123,6 +124,71 @@ mllp-runtime:
 	go test -tags=integration -race -count=1 -timeout=240s \
 		-run '^TestPostgresMLLPRuntime_(DurableACKPauseRestart|CertificateIdentityAuthorization)$$' \
 		./internal/integration/mllp
+	$(MAKE) adt-ignored-segments
+	$(MAKE) adt-ignored-segments-negative-control
+
+# ADT admission widening (L14): a source profile's
+# hl7v2.tolerance.ignored_segments names segments the strict A01 kernel admits,
+# records as IGNORED_SEGMENT diagnostics and drops before mapping. The proof
+# covers compile-time validation, the unchanged default refusal, the named
+# list at the parser and processor, the pre-change profile digests, and one
+# real MLLP listener over PostgreSQL in both acknowledgment modes
+# (AR/CR refused, AA/CA admitted). test:mllp-runtime runs it through
+# `make mllp-runtime`. The arity guard is here because a renamed test would
+# make `-run` match fewer names and this target greener, not redder.
+ADT_IGNORED_SEGMENT_PACKAGES := ./internal/parser/hl7v2 ./internal/integration/processor
+ADT_IGNORED_SEGMENT_TESTS := ^(TestStrictValidationRefusesNK1AndIN1WithoutAnIgnoredList|TestStrictValidationIgnoresOnlyNamedSegments|TestStrictValidationIgnoredSegmentsLeaveTheEventUnchanged|TestNonStrictParsingIgnoresTheIgnoredSegmentList|TestStrictValidationNeverDropsKernelSegments|TestMessageProcessorRefusesNK1AndIN1UnderTheDefaultProfile|TestMessageProcessorAdmitsOnlyNamedIgnoredSegments|TestMessageProcessorIgnoredSegmentsNeverReachEventOrDelivery|TestCompileSourceProfileValidatesIgnoredSegments|TestStoredProfilesWithoutIgnoredSegmentsKeepDigestAndCompilation|TestIgnoredSegmentsMLLPAdmission)$$
+# The assertions the leak twin must turn red: each plants synthetic values in
+# the ignored segments and scans the parse result, the process result or the
+# FHIR Bundle for them.
+ADT_IGNORED_SEGMENT_CONTENT_TESTS := ^(TestStrictValidationIgnoresOnlyNamedSegments|TestStrictValidationIgnoredSegmentsLeaveTheEventUnchanged|TestMessageProcessorAdmitsOnlyNamedIgnoredSegments|TestMessageProcessorIgnoredSegmentsNeverReachEventOrDelivery)$$
+ADT_IGNORED_SEGMENT_CONTENT_WANT := TestMessageProcessorAdmitsOnlyNamedIgnoredSegments TestMessageProcessorIgnoredSegmentsNeverReachEventOrDelivery TestStrictValidationIgnoredSegmentsLeaveTheEventUnchanged TestStrictValidationIgnoresOnlyNamedSegments
+
+adt-ignored-segments:
+	@test -n "$$POSTGRES_TEST_URL" || { echo "adt-ignored-segments requires POSTGRES_TEST_URL"; exit 1; }
+	@count=$$(go test -tags=integration -list '$(ADT_IGNORED_SEGMENT_TESTS)' $(ADT_IGNORED_SEGMENT_PACKAGES) | grep -c '^Test'); \
+	if [ "$$count" != "11" ]; then \
+		echo "expected 11 ignored-segment proof tests, found $$count"; \
+		go test -tags=integration -list '$(ADT_IGNORED_SEGMENT_TESTS)' $(ADT_IGNORED_SEGMENT_PACKAGES); \
+		exit 1; \
+	fi
+	go test -tags=integration -race -count=1 -timeout=240s \
+		-run '$(ADT_IGNORED_SEGMENT_TESTS)' $(ADT_IGNORED_SEGMENT_PACKAGES)
+
+# Negative control for the above. The ignoredsegmentleak tag swaps in
+# internal/parser/hl7v2/ignored_segments_leak.go, which keeps ignored segments
+# in the message the mappers read and writes their fields into the
+# IGNORED_SEGMENT warning. Every content assertion must then fail, and fail on
+# the planted content: a control that passes means the scans stopped
+# measuring anything, and one that fails for another reason (a compile error,
+# a renamed test) is not evidence. The -list guard comes first because an
+# inverted target would read a tagged build that does not compile as success.
+adt-ignored-segments-negative-control:
+	@count=$$(go test -tags=ignoredsegmentleak -list '$(ADT_IGNORED_SEGMENT_CONTENT_TESTS)' $(ADT_IGNORED_SEGMENT_PACKAGES) | grep -c '^Test'); \
+	if [ "$$count" != "4" ]; then \
+		echo "expected 4 ignored-segment content assertions under ignoredsegmentleak, found $$count"; \
+		exit 1; \
+	fi
+	@output=$$(go test -tags=ignoredsegmentleak -count=1 -timeout=180s -v \
+		-run '$(ADT_IGNORED_SEGMENT_CONTENT_TESTS)' $(ADT_IGNORED_SEGMENT_PACKAGES) 2>&1); \
+	if [ $$? -eq 0 ]; then \
+		echo "negative control FAILED: the content assertions still pass with the leak twin"; \
+		exit 1; \
+	fi; \
+	failed=$$(printf '%s\n' "$$output" | sed -n 's/^--- FAIL: \(Test[A-Za-z0-9_]*\).*/\1/p' | sort -u | tr '\n' ' ' | sed 's/ $$//'); \
+	if [ "$$failed" != "$(ADT_IGNORED_SEGMENT_CONTENT_WANT)" ]; then \
+		echo "negative control failed on the WRONG tests: [$$failed], want [$(ADT_IGNORED_SEGMENT_CONTENT_WANT)]"; \
+		printf '%s\n' "$$output" | tail -40; \
+		exit 1; \
+	fi; \
+	assertions=$$(printf '%s\n' "$$output" | grep -cE '^ +[a-z_]+_test\.go:[0-9]+:'); \
+	leaks=$$(printf '%s\n' "$$output" | grep -cE '^ +[a-z_]+_test\.go:[0-9]+: ignored segment content "[A-Za-z0-9]+" reached '); \
+	if [ "$$assertions" = "0" ] || [ "$$assertions" != "$$leaks" ]; then \
+		echo "negative control: $$leaks of $$assertions failures name planted content; every failure under the tag must be the leak"; \
+		printf '%s\n' "$$output" | grep -E '_test\.go:[0-9]+:' | cut -c1-200; \
+		exit 1; \
+	fi; \
+	echo "negative control OK: the 4 content assertions fail on planted content under ignoredsegmentleak ($$leaks failures)"
 
 # Slice 2.3: PostgreSQL leases/retry/DLQ/recovery -> acknowledged Kafka records.
 # Requires POSTGRES_TEST_URL and KAFKA_TEST_BROKERS in CI; uses containers locally.
