@@ -1193,52 +1193,8 @@ extend type Subscription {
   sessionRunEvents(sessionId: ID!, runId: ID): IntegrationSessionEvent!
 }
 
-# =============================================================================
-# Event Sourcing / Projection Types
-# =============================================================================
-
-# Active encounter (currently admitted patient)
-type ActiveEncounter {
-  id: ID!
-  patientMrn: ID!
-  patientName: String
-  class: String!
-  location: String
-  unit: String
-  room: String
-  bed: String
-  admitTime: DateTime!
-  provider: String
-  lastUpdated: DateTime!
-}
-
-# Projection status information
-type ProjectionStatus {
-  name: String!
-  checkpoint: Int!
-  lastPosition: Int!
-  behind: Int!
-  status: String!
-}
-
-# Extend Query with projection queries
+# Extend Query with source profile queries
 extend type Query {
-  # Get active encounters (current census)
-  activeEncounters(
-    location: String
-    unit: String
-    class: String
-  ): [ActiveEncounter!]!
-
-  # Get a specific active encounter
-  activeEncounter(id: ID!): ActiveEncounter
-
-  # Get active encounter by patient
-  activeEncounterByPatient(mrn: ID!): ActiveEncounter
-
-  # Get projection status
-  projectionStatus: [ProjectionStatus!]!
-
   # =========================================================================
   # Source Profile Queries
   # =========================================================================

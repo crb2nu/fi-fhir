@@ -23,21 +23,6 @@ export type AcceptDiagnosticFixInput = {
   sessionId: Scalars['ID']['input'];
 };
 
-export type ActiveEncounter = {
-  __typename?: 'ActiveEncounter';
-  admitTime: Scalars['DateTime']['output'];
-  bed: Maybe<Scalars['String']['output']>;
-  class: Scalars['String']['output'];
-  id: Scalars['ID']['output'];
-  lastUpdated: Scalars['DateTime']['output'];
-  location: Maybe<Scalars['String']['output']>;
-  patientMrn: Scalars['ID']['output'];
-  patientName: Maybe<Scalars['String']['output']>;
-  provider: Maybe<Scalars['String']['output']>;
-  room: Maybe<Scalars['String']['output']>;
-  unit: Maybe<Scalars['String']['output']>;
-};
-
 export type AddSessionSampleInput = {
   data: Scalars['String']['input'];
   format: SourceFormat;
@@ -2666,15 +2651,6 @@ export type ProfileRevision = {
   version: Scalars['String']['output'];
 };
 
-export type ProjectionStatus = {
-  __typename?: 'ProjectionStatus';
-  behind: Scalars['Int']['output'];
-  checkpoint: Scalars['Int']['output'];
-  lastPosition: Scalars['Int']['output'];
-  name: Scalars['String']['output'];
-  status: Scalars['String']['output'];
-};
-
 export type PromoteSessionPublicationInput = {
   expectedVersion: Scalars['Int']['input'];
   publicationId: Scalars['ID']['input'];
@@ -2728,9 +2704,6 @@ export type QualityRecommendation = {
 
 export type Query = {
   __typename?: 'Query';
-  activeEncounter: Maybe<ActiveEncounter>;
-  activeEncounterByPatient: Maybe<ActiveEncounter>;
-  activeEncounters: Array<ActiveEncounter>;
   analyzeQuality: DataQualityScore;
   classifyMessage: MessageClassification;
   connection: Maybe<Connection>;
@@ -2781,7 +2754,6 @@ export type Query = {
   profile: Maybe<SourceProfile>;
   profileRevisions: Array<ProfileRevision>;
   profiles: Array<SourceProfile>;
-  projectionStatus: Array<ProjectionStatus>;
   quickQualityScore: DataQualityScore;
   resolveMapping: ResolveMappingResult;
   sessionArtifacts: Array<SessionArtifact>;
@@ -2804,23 +2776,6 @@ export type Query = {
   workflowVersion: Maybe<WorkflowVersion>;
   workflowVersions: Array<WorkflowVersion>;
   workflows: Array<WorkflowStatus>;
-};
-
-
-export type QueryActiveEncounterArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryActiveEncounterByPatientArgs = {
-  mrn: Scalars['ID']['input'];
-};
-
-
-export type QueryActiveEncountersArgs = {
-  class: InputMaybe<Scalars['String']['input']>;
-  location: InputMaybe<Scalars['String']['input']>;
-  unit: InputMaybe<Scalars['String']['input']>;
 };
 
 

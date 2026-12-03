@@ -179,7 +179,7 @@ permissive than the service. Twenty-three fields have fine-grained requirements:
 | `integration.operator` | `operatorReceipts`, `operatorMessageTrace`, `operatorDeliveryAttempts`, `operatorDeliveryAttempt`, `operatorDeadLetters`, `operatorCircuits`, `operatorAttemptAudit`, `operatorDeployments`, `operatorDeploymentEvents` |
 | `integration.operator` + `integration.delivery.operator` | `replayDelivery`, `resubmitMessage`, `discardDeadLetter` |
 | `integration.operator` + `integration.deployment.operator` | `pauseIntegrationDeployment`, `resumeIntegrationDeployment`, `retireIntegrationDeployment`, `deployIntegrationRelease` |
-| `clinical:read` | `event`, `patient`, `patients`, `activeEncounters`, `activeEncounter`, `activeEncounterByPatient`, `projectionStatus` |
+| `clinical:read` | `event`, `patient`, `patients` |
 
 `integration.phi.export` is not in the table on purpose. It gates the
 `includeRawPayload` argument of `exportIntegrationBundle`, not any field, so a

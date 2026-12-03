@@ -2451,26 +2451,6 @@ func (r *queryResolver) SessionDiagnostics(ctx context.Context, sessionID string
 	return r.integrationSessions.listDiagnostics(sessionID, runID)
 }
 
-// ActiveEncounters is the resolver for the activeEncounters field.
-func (r *queryResolver) ActiveEncounters(ctx context.Context, location *string, unit *string, class *string) ([]model.ActiveEncounter, error) {
-	return r.Projections.GetActiveEncounters(location, unit, class)
-}
-
-// ActiveEncounter is the resolver for the activeEncounter field.
-func (r *queryResolver) ActiveEncounter(ctx context.Context, id string) (*model.ActiveEncounter, error) {
-	return r.Projections.GetActiveEncounter(id)
-}
-
-// ActiveEncounterByPatient is the resolver for the activeEncounterByPatient field.
-func (r *queryResolver) ActiveEncounterByPatient(ctx context.Context, mrn string) (*model.ActiveEncounter, error) {
-	return r.Projections.GetActiveEncounterByPatient(mrn)
-}
-
-// ProjectionStatus is the resolver for the projectionStatus field.
-func (r *queryResolver) ProjectionStatus(ctx context.Context) ([]model.ProjectionStatus, error) {
-	return r.Projections.GetProjectionStatus()
-}
-
 // Profiles is the resolver for the profiles field.
 func (r *queryResolver) Profiles(ctx context.Context, activeOnly *bool) ([]model.SourceProfile, error) {
 	if r.ProfileStore == nil {

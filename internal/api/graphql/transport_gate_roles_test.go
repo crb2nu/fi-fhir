@@ -81,10 +81,6 @@ func clinicalReadOperations() []controlPlaneOperation {
 		{field: "event", document: `query Op { event(id: "e-1") { id } }`},
 		{field: "patient", document: `query Op { patient(mrn: "p-1") { mrn } }`},
 		{field: "patients", document: `query Op { patients(first: 1) { totalCount } }`},
-		{field: "activeEncounters", document: `query Op { activeEncounters { id } }`},
-		{field: "activeEncounter", document: `query Op { activeEncounter(id: "v-1") { id } }`},
-		{field: "activeEncounterByPatient", document: `query Op { activeEncounterByPatient(mrn: "p-1") { id } }`},
-		{field: "projectionStatus", document: `query Op { projectionStatus { name } }`},
 	}
 }
 

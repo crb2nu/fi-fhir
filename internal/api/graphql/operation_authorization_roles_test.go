@@ -75,11 +75,14 @@ func TestTransportGateRoleMapShape(t *testing.T) {
 	// Removing the legacy events, patientTimeline and eventStatistics queries
 	// took three clinical reads out of the fine-grained bucket. Removing the
 	// legacy eventStream subscription took one out of the compatibility bucket.
-	if total != 153 {
-		t.Errorf("mapped root fields = %d, want 153", total)
+	// Removing activeEncounters, activeEncounter, activeEncounterByPatient and
+	// projectionStatus took four more clinical reads out of the fine-grained
+	// bucket.
+	if total != 149 {
+		t.Errorf("mapped root fields = %d, want 149", total)
 	}
-	if fineGrained != 48 {
-		t.Errorf("fine-grained root fields = %d, want 48", fineGrained)
+	if fineGrained != 44 {
+		t.Errorf("fine-grained root fields = %d, want 44", fineGrained)
 	}
 	if compatibility != 105 {
 		t.Errorf("compatibility-bucket root fields = %d, want 105", compatibility)
