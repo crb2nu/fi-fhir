@@ -212,7 +212,7 @@ func newA01Diagnostic(
 
 func allowedA01WarningCode(code string) bool {
 	switch code {
-	case "MISSING_PV1", "INVALID_DTM", "IMPRECISE_EVENT_TIME":
+	case "MISSING_PV1", "INVALID_DTM", "IMPRECISE_EVENT_TIME", "IGNORED_SEGMENT":
 		return true
 	}
 	for _, prefix := range []string{"INVALID_NPI_", "INVALID_MBI_", "INVALID_SSN_"} {
