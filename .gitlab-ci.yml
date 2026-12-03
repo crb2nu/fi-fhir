@@ -34,6 +34,7 @@ include:
   - local: ci/test-ui-e2e.yml
   - local: ci/test-connection-catalog.yml
   - local: ci/test-connection-capture.yml
+  - local: ci/test-capture-redactor.yml
   - local: ci/test-wasm.yml
   - local: ci/test-lifecycle-seed.yml
   - local: ci/test-verification-reads.yml
