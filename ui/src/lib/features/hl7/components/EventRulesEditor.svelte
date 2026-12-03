@@ -141,7 +141,8 @@
           nteAnywhere: false,
           extraComponents: false,
           unknownSegments: false,
-          nonStandardDelimiters: false
+          nonStandardDelimiters: false,
+          ignoredSegments: []
         },
         eventClassifications: newRules.map((r) => ({
           messageType: r.messageType,
@@ -167,7 +168,8 @@
           nteAnywhere: false,
           extraComponents: false,
           unknownSegments: false,
-          nonStandardDelimiters: false
+          nonStandardDelimiters: false,
+          ignoredSegments: []
         },
         eventClassifications: newRules.map((r) => ({
           messageType: r.messageType,
@@ -202,7 +204,8 @@
           nteAnywhere: false,
           extraComponents: false,
           unknownSegments: false,
-          nonStandardDelimiters: false
+          nonStandardDelimiters: false,
+          ignoredSegments: []
         },
         eventClassifications: newRules.map((r) => ({
           messageType: r.messageType,

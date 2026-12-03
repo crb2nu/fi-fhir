@@ -1790,6 +1790,7 @@ type ComplexityRoot struct {
 
 	ToleranceConfig struct {
 		ExtraComponents       func(childComplexity int) int
+		IgnoredSegments       func(childComplexity int) int
 		MissingSegments       func(childComplexity int) int
 		NonStandardDelimiters func(childComplexity int) int
 		NteAnywhere           func(childComplexity int) int
@@ -10421,6 +10422,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ToleranceConfig.ExtraComponents(childComplexity), true
+	case "ToleranceConfig.ignoredSegments":
+		if e.complexity.ToleranceConfig.IgnoredSegments == nil {
+			break
+		}
+
+		return e.complexity.ToleranceConfig.IgnoredSegments(childComplexity), true
 	case "ToleranceConfig.missingSegments":
 		if e.complexity.ToleranceConfig.MissingSegments == nil {
 			break
@@ -23842,6 +23849,8 @@ func (ec *executionContext) fieldContext_HL7v2Config_tolerance(_ context.Context
 				return ec.fieldContext_ToleranceConfig_unknownSegments(ctx, field)
 			case "nonStandardDelimiters":
 				return ec.fieldContext_ToleranceConfig_nonStandardDelimiters(ctx, field)
+			case "ignoredSegments":
+				return ec.fieldContext_ToleranceConfig_ignoredSegments(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ToleranceConfig", field.Name)
 		},
@@ -56630,6 +56639,35 @@ func (ec *executionContext) fieldContext_ToleranceConfig_nonStandardDelimiters(_
 	return fc, nil
 }
 
+func (ec *executionContext) _ToleranceConfig_ignoredSegments(ctx context.Context, field graphql.CollectedField, obj *model.ToleranceConfig) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ToleranceConfig_ignoredSegments,
+		func(ctx context.Context) (any, error) {
+			return obj.IgnoredSegments, nil
+		},
+		nil,
+		ec.marshalNString2ᚕstringᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ToleranceConfig_ignoredSegments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ToleranceConfig",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _TraceSpan_id(ctx context.Context, field graphql.CollectedField, obj *model.TraceSpanModel) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -65772,7 +65810,7 @@ func (ec *executionContext) unmarshalInputToleranceConfigInput(ctx context.Conte
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"missingSegments", "nteAnywhere", "extraComponents", "unknownSegments", "nonStandardDelimiters"}
+	fieldsInOrder := [...]string{"missingSegments", "nteAnywhere", "extraComponents", "unknownSegments", "nonStandardDelimiters", "ignoredSegments"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -65814,6 +65852,13 @@ func (ec *executionContext) unmarshalInputToleranceConfigInput(ctx context.Conte
 				return it, err
 			}
 			it.NonStandardDelimiters = data
+		case "ignoredSegments":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("ignoredSegments"))
+			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.IgnoredSegments = data
 		}
 	}
 
@@ -78895,6 +78940,11 @@ func (ec *executionContext) _ToleranceConfig(ctx context.Context, sel ast.Select
 			}
 		case "nonStandardDelimiters":
 			out.Values[i] = ec._ToleranceConfig_nonStandardDelimiters(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ignoredSegments":
+			out.Values[i] = ec._ToleranceConfig_ignoredSegments(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

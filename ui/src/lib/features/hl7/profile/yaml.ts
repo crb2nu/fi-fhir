@@ -16,6 +16,13 @@ export function toSourceProfileYAML(profile: SourceProfile): string {
   const missing = tolerance?.missingSegments || [];
   const missingInline =
     missing.length === 0 ? '[]' : `[${missing.map((s) => quoteIfNeeded(s)).join(', ')}]`;
+  // Like the Go renderer (pkg/profile/yaml_render.go), ignored_segments is
+  // written after non_standard_delimiters and omitted when empty.
+  const ignored = tolerance?.ignoredSegments || [];
+  const ignoredLines =
+    ignored.length === 0
+      ? []
+      : [`      ignored_segments: [${ignored.map((s) => quoteIfNeeded(s)).join(', ')}]`];
 
   const npi = validation?.npi || { enabled: false, onInvalid: 'pass' };
   const mbi = validation?.mbi || { enabled: false, onInvalid: 'pass' };
@@ -37,6 +44,7 @@ export function toSourceProfileYAML(profile: SourceProfile): string {
     `      extra_components: ${tolerance?.extraComponents ?? false}`,
     `      unknown_segments: ${tolerance?.unknownSegments ?? false}`,
     `      non_standard_delimiters: ${tolerance?.nonStandardDelimiters ?? false}`,
+    ...ignoredLines,
     '',
     '  identifiers:',
     '    validation:',

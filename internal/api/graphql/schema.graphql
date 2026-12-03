@@ -1244,6 +1244,9 @@ type ToleranceConfig {
   extraComponents: Boolean!
   unknownSegments: Boolean!
   nonStandardDelimiters: Boolean!
+  # Segment IDs the strict HL7v2 parser skips (hl7v2.tolerance.ignored_segments),
+  # in stored order. Empty when the profile names none.
+  ignoredSegments: [String!]!
 }
 
 # Event classification rule - maps message types to semantic events
@@ -1355,6 +1358,9 @@ input ToleranceConfigInput {
   extraComponents: Boolean
   unknownSegments: Boolean
   nonStandardDelimiters: Boolean
+  # Omitted keeps the stored list; an explicit empty list clears it.
+  # Names are validated when the profile is compiled, not here.
+  ignoredSegments: [String!]
 }
 
 input EventClassificationRuleInput {
