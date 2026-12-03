@@ -5,7 +5,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -196,60 +195,6 @@ func TestPostgresEventStore_PatientUpsert(t *testing.T) {
 	}
 	if patient.FamilyName != "Doe-Updated" {
 		t.Fatalf("expected FamilyName Doe-Updated, got %s", patient.FamilyName)
-	}
-}
-
-func TestPostgresEventStore_QueryEvents_Pagination(t *testing.T) {
-	s := setupPgEventStore(t)
-	ctx := context.Background()
-
-	// Insert 5 events.
-	for i := 0; i < 5; i++ {
-		event := &model.LabResultEvent{
-			BaseEventFields: model.BaseEventFields{
-				ID:        fmt.Sprintf("page-evt-%03d", i),
-				Type:      model.EventTypeLabResult,
-				Timestamp: time.Now().UTC().Add(time.Duration(i) * time.Second).Truncate(time.Microsecond),
-				Source:    "lab",
-			},
-			Patient: model.Patient{MRN: "MRN-PAGE", FamilyName: "Page", GivenName: "Test"},
-			Test:    model.LabTest{Description: "CBC"},
-			Result:  model.LabResult{Value: "normal"},
-		}
-		if _, err := s.SaveEvent(ctx, event); err != nil {
-			t.Fatalf("SaveEvent[%d]: %v", i, err)
-		}
-	}
-
-	// Query first 2.
-	conn, err := s.QueryEvents(ctx, &model.EventFilter{
-		Types: []model.EventType{model.EventTypeLabResult},
-	}, 2, nil, nil)
-	if err != nil {
-		t.Fatalf("QueryEvents: %v", err)
-	}
-	if len(conn.Edges) != 2 {
-		t.Fatalf("expected 2 edges, got %d", len(conn.Edges))
-	}
-	if !conn.PageInfo.HasNextPage {
-		t.Fatal("expected HasNextPage=true")
-	}
-	if conn.TotalCount < 5 {
-		t.Fatalf("expected TotalCount>=5, got %d", conn.TotalCount)
-	}
-
-	// Query next page using cursor.
-	conn2, err := s.QueryEvents(ctx, &model.EventFilter{
-		Types: []model.EventType{model.EventTypeLabResult},
-	}, 2, conn.PageInfo.EndCursor, nil)
-	if err != nil {
-		t.Fatalf("QueryEvents page 2: %v", err)
-	}
-	if len(conn2.Edges) != 2 {
-		t.Fatalf("expected 2 edges on page 2, got %d", len(conn2.Edges))
-	}
-	if !conn2.PageInfo.HasPreviousPage {
-		t.Fatal("expected HasPreviousPage=true on page 2")
 	}
 }
 

@@ -128,117 +128,6 @@ func (s *PostgresEventStore) GetEvent(ctx context.Context, id string) (model.Eve
 	return deserializeEvent(model.EventType(eventType), payload)
 }
 
-// QueryEvents retrieves events matching the filter with cursor-based pagination.
-func (s *PostgresEventStore) QueryEvents(ctx context.Context, filter *model.EventFilter, first int, after *string, orderBy *model.EventOrderBy) (*model.EventConnection, error) {
-	// Build dynamic WHERE clause.
-	where, args, _ := buildEventWhere(filter, 1)
-
-	// Count total.
-	countQuery := "SELECT COUNT(*) FROM graphql_events" + where
-	var totalCount int
-	if err := s.db.QueryRowContext(ctx, countQuery, args...).Scan(&totalCount); err != nil {
-		return nil, fmt.Errorf("count events: %w", err)
-	}
-
-	// Build ORDER BY.
-	orderCol, orderDir := "timestamp", "DESC"
-	if orderBy != nil {
-		switch orderBy.Field {
-		case model.EventOrderFieldTimestamp:
-			orderCol = "timestamp"
-		case model.EventOrderFieldType:
-			orderCol = "event_type"
-		case model.EventOrderFieldSource:
-			orderCol = "source"
-		}
-		if orderBy.Direction == model.OrderDirectionAsc {
-			orderDir = "ASC"
-		}
-	}
-
-	// Cursor-based pagination: decode after cursor to get the after-ID,
-	// then fetch from DB with OFFSET semantics via a subquery.
-	// For simplicity, we use offset-based: decode cursor → find position.
-	// (Matches the MemoryStore approach for API compatibility.)
-	query := fmt.Sprintf(
-		"SELECT id, event_type, payload FROM graphql_events%s ORDER BY %s %s, id ASC",
-		where, orderCol, orderDir,
-	)
-
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("query events: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	// Collect all matching events.
-	type eventRow struct {
-		id        string
-		eventType string
-		payload   []byte
-	}
-	var allRows []eventRow
-	for rows.Next() {
-		var r eventRow
-		if err := rows.Scan(&r.id, &r.eventType, &r.payload); err != nil {
-			return nil, fmt.Errorf("scan event: %w", err)
-		}
-		allRows = append(allRows, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate events: %w", err)
-	}
-
-	// Apply cursor-based pagination.
-	startIdx := 0
-	if after != nil && *after != "" {
-		afterID, err := decodeCursor(*after)
-		if err == nil {
-			for i, r := range allRows {
-				if r.id == afterID {
-					startIdx = i + 1
-					break
-				}
-			}
-		}
-	}
-
-	endIdx := startIdx + first
-	if endIdx > len(allRows) {
-		endIdx = len(allRows)
-	}
-
-	// Build edges.
-	edges := make([]model.EventEdge, 0, endIdx-startIdx)
-	for i := startIdx; i < endIdx; i++ {
-		evt, err := deserializeEvent(model.EventType(allRows[i].eventType), allRows[i].payload)
-		if err != nil {
-			continue // skip corrupt rows
-		}
-		edges = append(edges, model.EventEdge{
-			Cursor: encodeCursor(allRows[i].id),
-			Node:   evt,
-		})
-	}
-
-	var startCursor, endCursor *string
-	if len(edges) > 0 {
-		startCursor = &edges[0].Cursor
-		endCursor = &edges[len(edges)-1].Cursor
-	}
-
-	return &model.EventConnection{
-		Edges: edges,
-		PageInfo: model.PageInfo{
-			HasNextPage:     endIdx < len(allRows),
-			HasPreviousPage: startIdx > 0,
-			StartCursor:     startCursor,
-			EndCursor:       endCursor,
-		},
-		TotalCount: totalCount,
-	}, nil
-}
-
 // GetPatient retrieves a patient by MRN.
 func (s *PostgresEventStore) GetPatient(ctx context.Context, mrn string) (*model.Patient, error) {
 	var payload []byte
@@ -426,69 +315,6 @@ func (s *PostgresEventStore) broadcast(event model.Event) {
 
 // --- helpers ---
 
-// buildEventWhere builds a SQL WHERE clause from an EventFilter.
-func buildEventWhere(filter *model.EventFilter, startIdx int) (string, []any, int) {
-	if filter == nil {
-		return "", nil, startIdx
-	}
-
-	where := ""
-	args := make([]any, 0, 6)
-	argIdx := startIdx
-
-	clauses := make([]string, 0, 6)
-
-	if len(filter.Types) > 0 {
-		placeholders := make([]string, len(filter.Types))
-		for i, t := range filter.Types {
-			placeholders[i] = fmt.Sprintf("$%d", argIdx)
-			args = append(args, string(t))
-			argIdx++
-		}
-		clauses = append(clauses, fmt.Sprintf("event_type IN (%s)", strings.Join(placeholders, ",")))
-	}
-
-	if len(filter.Sources) > 0 {
-		placeholders := make([]string, len(filter.Sources))
-		for i, src := range filter.Sources {
-			placeholders[i] = fmt.Sprintf("$%d", argIdx)
-			args = append(args, src)
-			argIdx++
-		}
-		clauses = append(clauses, fmt.Sprintf("source IN (%s)", strings.Join(placeholders, ",")))
-	}
-
-	if filter.FromTimestamp != nil {
-		clauses = append(clauses, fmt.Sprintf("timestamp >= $%d", argIdx))
-		args = append(args, filter.FromTimestamp.UTC())
-		argIdx++
-	}
-
-	if filter.ToTimestamp != nil {
-		clauses = append(clauses, fmt.Sprintf("timestamp <= $%d", argIdx))
-		args = append(args, filter.ToTimestamp.UTC())
-		argIdx++
-	}
-
-	if filter.CorrelationID != nil {
-		clauses = append(clauses, fmt.Sprintf("correlation_id = $%d", argIdx))
-		args = append(args, *filter.CorrelationID)
-		argIdx++
-	}
-
-	if filter.PatientMrn != nil {
-		clauses = append(clauses, fmt.Sprintf("payload->'patient'->>'mrn' = $%d", argIdx))
-		args = append(args, *filter.PatientMrn)
-		argIdx++
-	}
-
-	if len(clauses) > 0 {
-		where = " WHERE " + strings.Join(clauses, " AND ")
-	}
-
-	return where, args, argIdx
-}
-
 // extractPatient extracts the Patient from events that carry one.
 func extractPatient(event model.Event) *model.Patient {
 	switch e := event.(type) {
@@ -583,9 +409,8 @@ func deserializeEvent(eventType model.EventType, payload []byte) (model.Event, e
 	}
 }
 
-// sortEvents is re-exported from store.go — needed by both MemoryStore and PostgresEventStore.
-// The function is already defined in store.go so we don't redefine it here.
-// Same for encodeCursor, decodeCursor, matchesFilter.
+// encodeCursor, decodeCursor and matchesFilter are defined in store.go and
+// shared by MemoryStore and PostgresEventStore.
 
 // Ensure PostgresEventStore implements EventStore at compile time.
 var _ EventStore = (*PostgresEventStore)(nil)

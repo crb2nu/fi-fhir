@@ -10,11 +10,10 @@ import (
 	"gitlab.flexinfer.ai/libs/fi-fhir/pkg/eventsourcing/projections"
 )
 
-// Service provides access to all projection read models.
+// Service provides access to the projection read models the GraphQL API
+// serves (currently active encounters).
 // It wraps the underlying projections and provides GraphQL-friendly query methods.
 type Service struct {
-	timeline   *projections.PatientTimelineProjection
-	statistics *projections.EventStatisticsProjection
 	encounters *projections.ActiveEncountersProjection
 	runner     *eventsourcing.ProjectionRunner
 }
@@ -22,13 +21,9 @@ type Service struct {
 // NewService creates a new projection service with the given event store.
 // If store is nil, projections will work in standalone mode (manual Handle calls).
 func NewService(store eventsourcing.EventStore) *Service {
-	timeline := projections.NewPatientTimelineProjection()
-	statistics := projections.NewEventStatisticsProjection()
 	encounters := projections.NewActiveEncountersProjection()
 
 	s := &Service{
-		timeline:   timeline,
-		statistics: statistics,
 		encounters: encounters,
 	}
 
@@ -40,8 +35,6 @@ func NewService(store eventsourcing.EventStore) *Service {
 			PollInterval: time.Second,
 		}
 		runner := eventsourcing.NewProjectionRunner(store, checkpointStore, config)
-		runner.RegisterProjection(timeline)
-		runner.RegisterProjection(statistics)
 		runner.RegisterProjection(encounters)
 		s.runner = runner
 	}
@@ -64,16 +57,7 @@ func (s *Service) Start(ctx context.Context) error {
 // HandleEvent manually processes an event through all projections.
 // Use this for testing or when not using the projection runner.
 func (s *Service) HandleEvent(ctx context.Context, event eventsourcing.StoredEvent) error {
-	if err := s.timeline.Handle(ctx, event); err != nil {
-		return err
-	}
-	if err := s.statistics.Handle(ctx, event); err != nil {
-		return err
-	}
-	if err := s.encounters.Handle(ctx, event); err != nil {
-		return err
-	}
-	return nil
+	return s.encounters.Handle(ctx, event)
 }
 
 // =============================================================================
@@ -170,29 +154,15 @@ func (s *Service) convertActiveEncounter(enc projections.ActiveEncounter) model.
 // Projection Status Queries
 // =============================================================================
 
-// GetProjectionStatus returns the status of all projections.
+// GetProjectionStatus returns the status of the projections this service runs.
 func (s *Service) GetProjectionStatus() ([]model.ProjectionStatus, error) {
 	// Since we're using in-memory projections, we report basic status
 	// A more sophisticated implementation would track checkpoint positions
 
 	statuses := []model.ProjectionStatus{
 		{
-			Name:         "patient_timeline",
+			Name:         s.encounters.Name(),
 			Checkpoint:   0, // Would come from checkpoint store in production
-			LastPosition: 0,
-			Behind:       0,
-			Status:       "running",
-		},
-		{
-			Name:         "event_statistics",
-			Checkpoint:   0,
-			LastPosition: 0,
-			Behind:       0,
-			Status:       "running",
-		},
-		{
-			Name:         "active_encounters",
-			Checkpoint:   0,
 			LastPosition: 0,
 			Behind:       0,
 			Status:       "running",
