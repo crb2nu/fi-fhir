@@ -582,6 +582,42 @@ the five Mills rows are `gl-19-22`, `gl-19-23`, `gl-19-24`,
 
 ## Now
 
+### Sprint 2026-12-02
+
+Four merge requests, each built by a session lane and merged through the
+merge train on a full merged-result proof. Three of them finish the Then
+item "Retire the legacy event GraphQL fields", ticked in place further down.
+
+- [x] **Stop `TestOIDCAuthenticatorBoundsStalledJWKSFetch` flaking under load
+  (`internal/api/requestsecurity/oidc_test.go`)** —
+  [MR !338](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/338) (`9a4df7744`). Test-only. Discovery shared
+  the 40 ms client timeout with the stalled JWKS fetch, so a loaded runner
+  timed out before the request under test was made. The test now retries
+  only when discovery times out or no JWKS request reaches the issuer.
+- [x] **Remove the `eventStream` subscription
+  (`internal/api/graphql/schema.graphql`)** —
+  [MR !339](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/339) (`622da3b59`). The subscription, its
+  `EventFilter` input and its two consumers are gone: the HL7 intake **Live
+  events** tab, and the fallback the IDE Output tab used for a draft with no
+  name. The Output tab follows `workflowEvents` only.
+- [x] **Remove `store.QueryEvents` and the two idle projections
+  (`internal/api/graphql/store/store.go`)** —
+  [MR !340](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/340) (`53a43f314`). `QueryEvents`, its five
+  Go types and the timeline and statistics projections the GraphQL service
+  ran with no reader. Not run anywhere: the Postgres-backed event store
+  tests, which no CI job selects.
+- [x] **Remove the `activeEncounters`, `activeEncounter`,
+  `activeEncounterByPatient` and `projectionStatus` queries
+  (`internal/api/graphql/schema.graphql`)** —
+  [MR !341](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/341) (`00f684f0d`). A breaking schema change
+  with no replacement field. The GraphQL service built its projection with
+  no event store and nothing fed it, so the three encounter queries only
+  ever answered empty and `projectionStatus` reported a projection that
+  received no events. `internal/api/graphql/projections` is deleted. The
+  library in `pkg/eventsourcing` and the CLI `projection` commands are
+  unchanged; the read methods of the library projection now have no caller
+  outside tests.
+
 ### Sprint 2026-12-01
 
 Eight merge requests landed through the merge train, each on a full
@@ -1208,26 +1244,21 @@ have landed).
   because that is what admission resolves today. Moving resolution onto the
   lifecycle catalog, which removes the two-truths hazard, stays with the
   configuration-plane spec below.
-- [ ] **Retire the legacy event GraphQL fields** — step one, `@deprecated`
-  on the three caller-less query fields, merged 2026-11-29 as [MR !326](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/326).
-  Step two, their removal, merged 2026-12-01 as
-  [MR !333](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/333) (`8b5fb264d`): the three root fields,
-  the ten schema types only they used, their resolvers and the two
-  projection read methods are gone, and `clinicalReadCapability` in
-  `internal/api/graphql/capabilities.go` now uses `patients` as its
-  representative field (same `clinicalRead` role). Left: `eventStream`
-  (still referenced by `RuntimeOutputPanel.svelte` and the HL7 intake Live
-  events panel); `store.QueryEvents`, unreachable from GraphQL but still
-  used by `resolvers/legacy_containment_test.go`; and the timeline and
-  statistics projections that `projections.Service` still runs with no
-  reader, which `projectionStatus` reports by name.
-  `events`,
-  `patientTimeline` and `eventStatistics` have no IDE caller since
-  [MR !269](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/269); `eventStream` is referenced only by HL7 intake's **Live events**
-  panel, which renders the honest unavailable state on `serve` and never
-  subscribes. Their only writer is the test-only legacy `submitMessage`
-  path. Decide deprecation (schema `@deprecated`, then removal with the
-  projection service) rather than keeping four dead read paths.
+- [x] **Retire the legacy event GraphQL fields** — done 2026-12-03 in five
+  merge requests. `@deprecated` on the three caller-less query fields:
+  [MR !326](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/326), 2026-11-29. Their removal, with the ten
+  schema types only they used: [MR !333](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/333) (`8b5fb264d`),
+  2026-12-01; `clinicalReadCapability` in
+  `internal/api/graphql/capabilities.go` uses `patients` as its
+  representative field since then. The `eventStream` subscription and its
+  two UI consumers: [MR !339](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/339) (`622da3b59`).
+  `store.QueryEvents` and the timeline and statistics projections:
+  [MR !340](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/340) (`53a43f314`). The four active-encounter
+  and projection-status queries, which never returned data, and the GraphQL
+  projection service: [MR !341](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/341) (`00f684f0d`). The
+  transport-gate role map went from 157 mapped root fields to 149.
+  What stays: the legacy `submitMessage` path, test-only as before, and
+  `store.Subscribe`, which `patientEvents` reaches through `SubscribePatient`.
 - [ ] **Configuration-plane execution spec** — turn
   `.loom/39-brainstorm-config-plane-2026-09-27.md`
   ([MR !244](https://gitlab.flexinfer.ai/libs/fi-fhir/-/merge_requests/244))
