@@ -1,0 +1,3 @@
+- Go 1.26.12 in the module, CI and the container build (`go.mod`, `.gitlab-ci.yml` `GO_VERSION`, `Dockerfile` `GO_IMAGE`), and `golang.org/x/net` 0.64.0.
+  - govulncheck reports GO-2026-7037 and GO-2026-7049 (`net/http`) and GO-2026-7039 (`mime/multipart`) under Go 1.26.11; all three are fixed in 1.26.12.
+  - GO-2026-7051 and GO-2026-7052 affect both `net/http` in Go 1.26.11 and `golang.org/x/net` 0.62.0; they are fixed in Go 1.26.12 and x/net 0.64.0.

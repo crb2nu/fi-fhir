@@ -74,7 +74,7 @@ stages:
   - mirror # Push main + tags to the public GitHub mirror
 
 variables:
-  GO_VERSION: "1.26.11"
+  GO_VERSION: "1.26.12"
   GOLANGCI_LINT_VERSION: "v2.12.2"
   GOVULNCHECK_VERSION: "v1.6.0"
   GOSEC_VERSION: "v2.27.1"
