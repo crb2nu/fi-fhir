@@ -28,6 +28,9 @@ type Metrics interface {
 
 	// Dead letter queue metrics
 	DLQPushed(routeName, actionType, errorType string)
+	// DLQPushFailed records an event that could not be stored in the DLQ and
+	// was therefore lost. It does not change the DLQ depth.
+	DLQPushFailed(routeName, actionType, errorType string)
 	DLQPopped(routeName string, success bool)
 	DLQDepth() int64
 
@@ -51,6 +54,7 @@ func (n *NoOpMetrics) CircuitBreakerRejected(endpoint string)                   
 func (n *NoOpMetrics) RateLimitWaited(endpoint string, waitDuration time.Duration) {}
 func (n *NoOpMetrics) RateLimitRejected(endpoint string)                           {}
 func (n *NoOpMetrics) DLQPushed(routeName, actionType, errorType string)           {}
+func (n *NoOpMetrics) DLQPushFailed(routeName, actionType, errorType string)       {}
 func (n *NoOpMetrics) DLQPopped(routeName string, success bool)                    {}
 func (n *NoOpMetrics) DLQDepth() int64                                             { return 0 }
 func (n *NoOpMetrics) HTTPRequestCompleted(endpoint, method string, statusCode int, duration time.Duration) {
@@ -70,6 +74,7 @@ type InMemoryMetrics struct {
 	cbRejections        map[string]*CounterValue // key: endpoint
 	rateLimitRejections map[string]*CounterValue // key: endpoint
 	dlqPushed           map[string]*CounterValue // key: routeName:actionType:errorType
+	dlqPushFailed       map[string]*CounterValue // key: routeName:actionType:errorType
 	dlqPopped           map[string]*CounterValue // key: routeName:success
 	httpRequests        map[string]*CounterValue // key: endpoint:method:statusCode
 
@@ -107,6 +112,7 @@ func NewInMemoryMetrics() *InMemoryMetrics {
 		cbRejections:         make(map[string]*CounterValue),
 		rateLimitRejections:  make(map[string]*CounterValue),
 		dlqPushed:            make(map[string]*CounterValue),
+		dlqPushFailed:        make(map[string]*CounterValue),
 		dlqPopped:            make(map[string]*CounterValue),
 		httpRequests:         make(map[string]*CounterValue),
 		eventDurations:       make(map[string]*HistogramValue),
@@ -229,6 +235,17 @@ func (m *InMemoryMetrics) DLQPushed(routeName, actionType, errorType string) {
 	atomic.AddInt64(&m.dlqDepth, 1)
 }
 
+func (m *InMemoryMetrics) DLQPushFailed(routeName, actionType, errorType string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	key := routeName + ":" + actionType + ":" + errorType
+	if m.dlqPushFailed[key] == nil {
+		m.dlqPushFailed[key] = &CounterValue{}
+	}
+	m.dlqPushFailed[key].Value++
+}
+
 func (m *InMemoryMetrics) DLQPopped(routeName string, success bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -293,6 +310,7 @@ type MetricsSnapshot struct {
 	CBRejections        map[string]int64
 	RateLimitRejections map[string]int64
 	DLQPushed           map[string]int64
+	DLQPushFailed       map[string]int64
 	DLQPopped           map[string]int64
 	HTTPRequests        map[string]int64
 	DLQDepth            int64
@@ -327,6 +345,7 @@ func (m *InMemoryMetrics) Snapshot() MetricsSnapshot {
 		CBRejections:         copyCounterMap(m.cbRejections),
 		RateLimitRejections:  copyCounterMap(m.rateLimitRejections),
 		DLQPushed:            copyCounterMap(m.dlqPushed),
+		DLQPushFailed:        copyCounterMap(m.dlqPushFailed),
 		DLQPopped:            copyCounterMap(m.dlqPopped),
 		HTTPRequests:         copyCounterMap(m.httpRequests),
 		DLQDepth:             atomic.LoadInt64(&m.dlqDepth),
@@ -352,6 +371,7 @@ func (m *InMemoryMetrics) Reset() {
 	m.cbRejections = make(map[string]*CounterValue)
 	m.rateLimitRejections = make(map[string]*CounterValue)
 	m.dlqPushed = make(map[string]*CounterValue)
+	m.dlqPushFailed = make(map[string]*CounterValue)
 	m.dlqPopped = make(map[string]*CounterValue)
 	m.httpRequests = make(map[string]*CounterValue)
 	m.eventDurations = make(map[string]*HistogramValue)
@@ -384,6 +404,8 @@ func (m *InMemoryMetrics) GetCounter(category, key string) int64 {
 		counterMap = m.rateLimitRejections
 	case "dlq_pushed":
 		counterMap = m.dlqPushed
+	case "dlq_push_failed":
+		counterMap = m.dlqPushFailed
 	case "dlq_popped":
 		counterMap = m.dlqPopped
 	case "http_requests":

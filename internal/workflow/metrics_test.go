@@ -179,6 +179,32 @@ func TestInMemoryMetricsDLQ(t *testing.T) {
 	if got := m.GetCounter("dlq_popped", "route1:true"); got != 1 {
 		t.Errorf("expected 1 successful pop, got %d", got)
 	}
+
+	// A failed push is counted separately and never changes the depth.
+	m.DLQPushFailed("route1", "webhook", "timeout")
+	m.DLQPushFailed("route1", "webhook", "timeout")
+	m.DLQPushFailed("route2", "fhir", "auth_error")
+
+	if got := m.DLQDepth(); got != 1 {
+		t.Errorf("expected DLQ depth 1 after failed pushes, got %d", got)
+	}
+	if got := m.GetCounter("dlq_push_failed", "route1:webhook:timeout"); got != 2 {
+		t.Errorf("expected 2 failed timeout pushes, got %d", got)
+	}
+	if got := m.GetCounter("dlq_pushed", "route1:webhook:timeout"); got != 2 {
+		t.Errorf("failed pushes changed dlq_pushed: got %d, want 2", got)
+	}
+	if got := m.Snapshot().DLQPushFailed["route2:fhir:auth_error"]; got != 1 {
+		t.Errorf("expected snapshot DLQPushFailed 1, got %d", got)
+	}
+
+	m.Reset()
+	if got := m.GetCounter("dlq_push_failed", "route1:webhook:timeout"); got != 0 {
+		t.Errorf("expected dlq_push_failed cleared by Reset, got %d", got)
+	}
+	if got := len(m.Snapshot().DLQPushFailed); got != 0 {
+		t.Errorf("expected empty DLQPushFailed snapshot after Reset, got %d entries", got)
+	}
 }
 
 func TestInMemoryMetricsHTTPRequest(t *testing.T) {
