@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"sync"
@@ -472,8 +473,15 @@ func (e *Engine) sendToDLQ(event interface{}, routeName, actionType string, err 
 		// Log error but don't fail the processing. The error is bounded on the
 		// way out: a DLQ implementation is free to quote the record it could
 		// not store, so an unbounded %v here is an unbounded payload.
-		// See `.loom/40-decisions.md` 2026-08-09.
-		fmt.Printf("Warning: failed to push event to DLQ: %s\n", boundedErrorText(pushErr))
+		// See `.loom/40-decisions.md` 2026-08-09. The event itself is not
+		// logged: this line is the only record that it was lost.
+		e.metrics.DLQPushFailed(routeName, actionType, errorType)
+		slog.Warn("failed to push event to DLQ",
+			"route_name", routeName,
+			"action_type", actionType,
+			"error_type", errorType,
+			"error", boundedErrorText(pushErr),
+		)
 	} else {
 		// Record DLQ push metric
 		e.metrics.DLQPushed(routeName, actionType, errorType)

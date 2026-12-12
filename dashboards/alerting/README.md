@@ -66,6 +66,15 @@ integration engine; if that capability returns, add its metric to
 `internal/observability/metrics.go` first, then a rule here — never the other
 way around.
 
+`fi_fhir_workflow_dlq_push_failures_total` (labels `route_name`,
+`action_type`, `error_type`) joins that family: it counts failed events whose
+dead-letter push also failed, so the event was lost. Like the rest of the
+`fi_fhir_workflow_*` metrics it is registered only by
+`workflow.NewPrometheusMetrics`, which `fi-fhir serve` does not call, so no rule
+here references it. An embedder that wires that collector can alert on any
+increase; the matching `slog` warning ("failed to push event to DLQ") carries the
+same three labels and a bounded error text.
+
 ## Installation
 
 ### Standalone Prometheus

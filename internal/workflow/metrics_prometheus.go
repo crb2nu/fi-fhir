@@ -39,6 +39,7 @@ type PrometheusMetrics struct {
 
 	// DLQ metrics
 	dlqPushedTotal *prometheus.CounterVec
+	dlqPushFailed  *prometheus.CounterVec
 	dlqPoppedTotal *prometheus.CounterVec
 	dlqDepth       prometheus.Gauge
 	dlqDepthValue  int64 // atomic counter for DLQDepth() method
@@ -268,6 +269,17 @@ func (m *PrometheusMetrics) initMetrics() error {
 		[]string{"route_name", "action_type", "error_type"},
 	)
 
+	m.dlqPushFailed = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace:   ns,
+			Subsystem:   sub,
+			Name:        "dlq_push_failures_total",
+			Help:        "Total number of failed events that could not be pushed to the dead letter queue and were lost",
+			ConstLabels: constLabels,
+		},
+		[]string{"route_name", "action_type", "error_type"},
+	)
+
 	m.dlqPoppedTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Namespace:   ns,
@@ -327,6 +339,7 @@ func (m *PrometheusMetrics) initMetrics() error {
 		m.rateLimitWaitsDuration,
 		m.rateLimitRejectionsTotal,
 		m.dlqPushedTotal,
+		m.dlqPushFailed,
 		m.dlqPoppedTotal,
 		m.dlqDepth,
 		m.httpRequestsTotal,
@@ -401,6 +414,10 @@ func (m *PrometheusMetrics) DLQPushed(routeName, actionType, errorType string) {
 	m.dlqPushedTotal.WithLabelValues(routeName, actionType, errorType).Inc()
 	m.dlqDepth.Inc()
 	atomic.AddInt64(&m.dlqDepthValue, 1)
+}
+
+func (m *PrometheusMetrics) DLQPushFailed(routeName, actionType, errorType string) {
+	m.dlqPushFailed.WithLabelValues(routeName, actionType, errorType).Inc()
 }
 
 func (m *PrometheusMetrics) DLQPopped(routeName string, success bool) {

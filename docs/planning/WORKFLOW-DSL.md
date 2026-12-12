@@ -771,6 +771,7 @@ type Metrics interface {
 
     // Dead letter queue
     DLQPushed(routeName, actionType, errorType string)
+    DLQPushFailed(routeName, actionType, errorType string) // event lost; depth unchanged
     DLQPopped(routeName string, success bool)
     DLQDepth() int64
 
@@ -842,6 +843,7 @@ promMetrics, err := workflow.NewPrometheusMetrics(config)
 | `fi_fhir_workflow_rate_limit_wait_duration_seconds` | Histogram | endpoint |
 | `fi_fhir_workflow_rate_limit_rejections_total` | Counter | endpoint |
 | `fi_fhir_workflow_dlq_pushed_total` | Counter | route_name, action_type, error_type |
+| `fi_fhir_workflow_dlq_push_failures_total` | Counter | route_name, action_type, error_type |
 | `fi_fhir_workflow_dlq_popped_total` | Counter | route_name, success |
 | `fi_fhir_workflow_dlq_depth` | Gauge | - |
 | `fi_fhir_workflow_http_requests_total` | Counter | endpoint, method, status_code |

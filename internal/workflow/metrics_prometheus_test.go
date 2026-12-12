@@ -190,7 +190,21 @@ func TestPrometheusMetricsDLQ(t *testing.T) {
 		t.Errorf("DLQDepth() = %d, want 1", m.DLQDepth())
 	}
 
+	m.DLQPushFailed("route3", "webhook", "timeout")
+
+	if m.DLQDepth() != 1 {
+		t.Errorf("DLQDepth() after failed push = %d, want 1", m.DLQDepth())
+	}
+
 	body := getMetricsBody(t, m)
+
+	wantFailed := `fi_fhir_workflow_dlq_push_failures_total{action_type="webhook",error_type="timeout",route_name="route3"} 1`
+	if !strings.Contains(body, wantFailed) {
+		t.Errorf("Expected %s in exposition", wantFailed)
+	}
+	if !strings.Contains(body, "fi_fhir_workflow_dlq_depth 1") {
+		t.Error("Expected dlq_depth gauge unchanged by failed push")
+	}
 
 	if !strings.Contains(body, "fi_fhir_workflow_dlq_pushed_total") {
 		t.Error("Expected dlq_pushed_total metric")
