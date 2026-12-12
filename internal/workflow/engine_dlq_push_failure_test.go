@@ -3,9 +3,7 @@ package workflow
 import (
 	"bytes"
 	"errors"
-	"io"
 	"log/slog"
-	"os"
 	"strings"
 	"testing"
 )
@@ -40,28 +38,6 @@ func newDLQPushTestEngine(t *testing.T, dlq DeadLetterQueue) (*Engine, *InMemory
 	engine.SetMetrics(metrics)
 	engine.SetDLQ(dlq)
 	return engine, metrics
-}
-
-// captureStdout runs fn with os.Stdout redirected to a pipe and returns what
-// was written.
-func captureStdout(t *testing.T, fn func()) string {
-	t.Helper()
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("os.Pipe() error = %v", err)
-	}
-	orig := os.Stdout
-	os.Stdout = w
-	defer func() { os.Stdout = orig }()
-
-	done := make(chan string)
-	go func() {
-		b, _ := io.ReadAll(r)
-		done <- string(b)
-	}()
-	fn()
-	w.Close()
-	return <-done
 }
 
 // captureSlog points the default slog logger at a buffer for the test.
