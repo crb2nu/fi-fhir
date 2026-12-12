@@ -771,6 +771,7 @@ type Metrics interface {
 
     // Dead letter queue
     DLQPushed(routeName, actionType, errorType string)
+    DLQPushFailed(routeName, actionType, errorType string) // event lost; depth unchanged
     DLQPopped(routeName string, success bool)
     DLQDepth() int64
 
