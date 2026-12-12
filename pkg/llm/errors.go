@@ -1,8 +1,15 @@
 package llm
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"math"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
 )
 
 // Sentinel errors for the LLM package.
@@ -51,7 +58,13 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("llm API error (status %d): %s", e.StatusCode, e.Body)
 }
 
-// IsRetryableAPIError returns true if the API error is retryable.
+// Is reports a 429 response as ErrRateLimited, so callers can test for the
+// sentinel while errors.As still yields the status code and body.
+func (e *APIError) Is(target error) bool {
+	return target == ErrRateLimited && e.IsRateLimited()
+}
+
+// IsRetryable returns true if the API error is retryable.
 func (e *APIError) IsRetryable() bool {
 	// 5xx errors are retryable
 	if e.StatusCode >= 500 {
@@ -106,6 +119,68 @@ func (e *SchemaError) Error() string {
 		return fmt.Sprintf("llm schema error (%s at %s): %s", e.SchemaName, e.Path, e.Message)
 	}
 	return fmt.Sprintf("llm schema error (%s): %s", e.SchemaName, e.Message)
+}
+
+// classifyAPIError marks a non-200 response retryable when its status is,
+// carrying a 429's Retry-After as the minimum wait before the next attempt.
+// The chat and embeddings paths share it so they cannot disagree with
+// IsRetryable again.
+func classifyAPIError(apiErr *APIError, header http.Header) error {
+	if !apiErr.IsRetryable() {
+		return apiErr
+	}
+	re := &RetryableError{Err: apiErr}
+	if apiErr.IsRateLimited() {
+		re.RetryAfter = parseRetryAfter(header.Get("Retry-After"), time.Now())
+	}
+	return re
+}
+
+// parseRetryAfter reads a Retry-After value as delta-seconds or an HTTP-date
+// (RFC 9110 section 10.2.3). A missing, negative, past or unparseable value
+// yields 0, meaning no wait beyond the retryer's own backoff.
+func parseRetryAfter(value string, now time.Time) time.Duration {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0
+	}
+	if secs, err := strconv.ParseInt(value, 10, 64); err == nil {
+		if secs <= 0 {
+			return 0
+		}
+		if secs > int64(math.MaxInt64/time.Second) {
+			return time.Duration(math.MaxInt64)
+		}
+		return time.Duration(secs) * time.Second
+	}
+	if at, err := http.ParseTime(value); err == nil {
+		if wait := at.Sub(now); wait > 0 {
+			return wait
+		}
+	}
+	return 0
+}
+
+// wrapContextError annotates an error caused by a deadline, a transport
+// timeout or a cancellation with ErrTimeout or ErrContextCanceled, keeping the
+// matching context sentinel reachable through errors.Is. Any other error is
+// returned unchanged.
+func wrapContextError(err error) error {
+	if err == nil || errors.Is(err, ErrTimeout) || errors.Is(err, ErrContextCanceled) {
+		return err
+	}
+	var netErr net.Error
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return fmt.Errorf("%w: %w", ErrTimeout, err)
+	case errors.As(err, &netErr) && netErr.Timeout():
+		// http.Client.Timeout surfaces as a net.Error, not as the context
+		// sentinel, so add it to keep one test for every deadline.
+		return fmt.Errorf("%w: %w: %w", ErrTimeout, context.DeadlineExceeded, err)
+	case errors.Is(err, context.Canceled):
+		return fmt.Errorf("%w: %w", ErrContextCanceled, err)
+	}
+	return err
 }
 
 // Helper functions for error checking

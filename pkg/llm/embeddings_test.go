@@ -3,9 +3,11 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -609,6 +611,68 @@ func TestNormalizeEmbedding(t *testing.T) {
 			if val != 0 {
 				t.Errorf("normalized[%d] = %v, want 0", i, val)
 			}
+		}
+	})
+}
+
+func TestEmbeddingClientRateLimit(t *testing.T) {
+	newClient := func(baseURL string) EmbeddingClient {
+		client, err := NewEmbeddingClient(EmbeddingConfig{
+			BaseURL:    baseURL,
+			Model:      "test-model",
+			Dimensions: 4,
+			Timeout:    5 * time.Second,
+			MaxRetries: 1,
+		})
+		if err != nil {
+			t.Fatalf("NewEmbeddingClient() error = %v", err)
+		}
+		return client
+	}
+
+	t.Run("429 then 200 succeeds", func(t *testing.T) {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if requests.Add(1) == 1 {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			json.NewEncoder(w).Encode(embeddingResponse{
+				Data: []embeddingData{{Embedding: make([]float64, 4), Index: 0}},
+			})
+		}))
+		defer server.Close()
+
+		embeddings, err := newClient(server.URL).Embed(context.Background(), []string{"test"})
+		if err != nil {
+			t.Fatalf("Embed() error = %v", err)
+		}
+		if len(embeddings) != 1 {
+			t.Errorf("len(embeddings) = %d, want 1", len(embeddings))
+		}
+		if got := requests.Load(); got != 2 {
+			t.Errorf("requests = %d, want 2", got)
+		}
+	})
+
+	t.Run("429 on every attempt returns ErrRateLimited", func(t *testing.T) {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			w.WriteHeader(http.StatusTooManyRequests)
+		}))
+		defer server.Close()
+
+		_, err := newClient(server.URL).Embed(context.Background(), []string{"test"})
+		if !errors.Is(err, ErrRateLimited) {
+			t.Errorf("errors.Is(err, ErrRateLimited) = false for %v", err)
+		}
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusTooManyRequests {
+			t.Errorf("errors.As(err, *APIError) = %v, want status 429", apiErr)
+		}
+		if got := requests.Load(); got != 2 {
+			t.Errorf("requests = %d, want MaxRetries+1 = 2", got)
 		}
 	})
 }

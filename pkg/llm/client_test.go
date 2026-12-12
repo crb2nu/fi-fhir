@@ -3,8 +3,11 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -612,6 +615,192 @@ func TestWaitForReady(t *testing.T) {
 		err := WaitForReady(ctx, mock, 10*time.Second)
 		if err != context.Canceled {
 			t.Errorf("error = %v, want context.Canceled", err)
+		}
+	})
+}
+
+// retryEnvelopeConfig keeps every wait in the retry envelope tests to a few
+// milliseconds.
+func retryEnvelopeConfig(baseURL string) Config {
+	return Config{
+		BaseURL:        baseURL,
+		DefaultModel:   "test-model",
+		Timeout:        5 * time.Second,
+		MaxRetries:     2,
+		RetryBaseDelay: time.Millisecond,
+		RetryMaxDelay:  5 * time.Millisecond,
+	}
+}
+
+func writeCompletion(w http.ResponseWriter) {
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"choices": []map[string]interface{}{
+			{"index": 0, "message": map[string]string{"role": "assistant", "content": "ok"}},
+		},
+	})
+}
+
+func TestClientRetryEnvelope(t *testing.T) {
+	req := CompletionRequest{Messages: []Message{UserMessage("test")}}
+
+	t.Run("429 then 200 succeeds", func(t *testing.T) {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if requests.Add(1) == 1 {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			writeCompletion(w)
+		}))
+		defer server.Close()
+
+		client, _ := New(retryEnvelopeConfig(server.URL))
+		resp, err := client.Complete(context.Background(), req)
+		if err != nil {
+			t.Fatalf("Complete() error = %v", err)
+		}
+		if resp.Content() != "ok" {
+			t.Errorf("Content() = %q, want ok", resp.Content())
+		}
+		if got := requests.Load(); got != 2 {
+			t.Errorf("requests = %d, want 2", got)
+		}
+	})
+
+	t.Run("Retry-After is capped at MaxDelay", func(t *testing.T) {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if requests.Add(1) == 1 {
+				w.Header().Set("Retry-After", "1")
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			writeCompletion(w)
+		}))
+		defer server.Close()
+
+		client, _ := New(retryEnvelopeConfig(server.URL))
+		start := time.Now()
+		if _, err := client.Complete(context.Background(), req); err != nil {
+			t.Fatalf("Complete() error = %v", err)
+		}
+		if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+			t.Errorf("Complete() took %v; Retry-After: 1 must be capped at MaxDelay (5ms)", elapsed)
+		}
+	})
+
+	t.Run("429 on every attempt returns ErrRateLimited", func(t *testing.T) {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			w.WriteHeader(http.StatusTooManyRequests)
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"error": map[string]string{"message": "slow down", "code": "rate_limit_exceeded"},
+			})
+		}))
+		defer server.Close()
+
+		cfg := retryEnvelopeConfig(server.URL)
+		client, _ := New(cfg)
+		_, err := client.Complete(context.Background(), req)
+		if !errors.Is(err, ErrRateLimited) {
+			t.Errorf("errors.Is(err, ErrRateLimited) = false for %v", err)
+		}
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusTooManyRequests {
+			t.Errorf("errors.As(err, *APIError) = %v, want status 429", apiErr)
+		}
+		if got, want := requests.Load(), int32(cfg.MaxRetries+1); got != want {
+			t.Errorf("requests = %d, want %d", got, want)
+		}
+	})
+
+	t.Run("4xx other than 429 is not retried", func(t *testing.T) {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			w.WriteHeader(http.StatusBadRequest)
+		}))
+		defer server.Close()
+
+		client, _ := New(retryEnvelopeConfig(server.URL))
+		_, err := client.Complete(context.Background(), req)
+		if errors.Is(err, ErrRateLimited) {
+			t.Errorf("400 must not satisfy ErrRateLimited: %v", err)
+		}
+		if got := requests.Load(); got != 1 {
+			t.Errorf("requests = %d, want 1", got)
+		}
+	})
+
+	t.Run("client timeout returns ErrTimeout", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Drain the body so the server notices the client hang up.
+			io.Copy(io.Discard, r.Body)
+			select {
+			case <-r.Context().Done():
+			case <-time.After(200 * time.Millisecond):
+			}
+		}))
+		defer server.Close()
+
+		cfg := retryEnvelopeConfig(server.URL)
+		cfg.Timeout = 20 * time.Millisecond
+		cfg.MaxRetries = 1
+		client, _ := New(cfg)
+		_, err := client.Complete(context.Background(), req)
+		if !errors.Is(err, ErrTimeout) {
+			t.Errorf("errors.Is(err, ErrTimeout) = false for %v", err)
+		}
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("errors.Is(err, context.DeadlineExceeded) = false for %v", err)
+		}
+	})
+
+	t.Run("context deadline returns ErrTimeout", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Drain the body so the server notices the client hang up.
+			io.Copy(io.Discard, r.Body)
+			select {
+			case <-r.Context().Done():
+			case <-time.After(200 * time.Millisecond):
+			}
+		}))
+		defer server.Close()
+
+		client, _ := New(retryEnvelopeConfig(server.URL))
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+		defer cancel()
+		_, err := client.Complete(ctx, req)
+		if !errors.Is(err, ErrTimeout) || !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want ErrTimeout and context.DeadlineExceeded", err)
+		}
+	})
+
+	t.Run("canceled context returns ErrContextCanceled without retrying", func(t *testing.T) {
+		var requests atomic.Int32
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			cancel()
+			// Drain the body so the server notices the client hang up.
+			io.Copy(io.Discard, r.Body)
+			select {
+			case <-r.Context().Done():
+			case <-time.After(200 * time.Millisecond):
+			}
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}))
+		defer server.Close()
+
+		client, _ := New(retryEnvelopeConfig(server.URL))
+		_, err := client.Complete(ctx, req)
+		if !errors.Is(err, ErrContextCanceled) || !errors.Is(err, context.Canceled) {
+			t.Errorf("err = %v, want ErrContextCanceled and context.Canceled", err)
+		}
+		if got := requests.Load(); got != 1 {
+			t.Errorf("requests = %d, want 1", got)
 		}
 	})
 }

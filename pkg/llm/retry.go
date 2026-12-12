@@ -77,6 +77,11 @@ func NewRetryer(config RetryConfig) *Retryer {
 // RetryableError wraps an error to indicate it should be retried.
 type RetryableError struct {
 	Err error
+
+	// RetryAfter is the minimum wait the server asked for before the next
+	// attempt. Do waits the larger of this and its backoff, capped at
+	// RetryConfig.MaxDelay.
+	RetryAfter time.Duration
 }
 
 func (e *RetryableError) Error() string {
@@ -111,7 +116,7 @@ func (r *Retryer) Do(ctx context.Context, fn func() error) error {
 	for attempt := 0; attempt <= r.config.MaxRetries; attempt++ {
 		// Check context before each attempt
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return wrapContextError(ctx.Err())
 		}
 
 		// Execute the function
@@ -122,6 +127,12 @@ func (r *Retryer) Do(ctx context.Context, fn func() error) error {
 		}
 
 		lastErr = err
+
+		// The caller ended the request: report why, without retrying and
+		// without counting it against the circuit breaker.
+		if ctx.Err() != nil && (IsRetryable(err) || errors.Is(err, ErrTimeout) || errors.Is(err, ErrContextCanceled)) {
+			return contextDoneError(ctx, unwrapRetryable(err))
+		}
 
 		// Check if error is retryable
 		if !IsRetryable(err) {
@@ -137,13 +148,12 @@ func (r *Retryer) Do(ctx context.Context, fn func() error) error {
 
 		atomic.AddInt64(&r.retriedRequests, 1)
 
-		// Calculate backoff delay
-		delay := r.backoffDelay(attempt)
+		delay := r.retryDelay(attempt, err)
 
 		// Wait with context cancellation support
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return wrapContextError(ctx.Err())
 		case <-time.After(delay):
 		}
 	}
@@ -187,6 +197,17 @@ func (r *Retryer) backoffDelay(attempt int) time.Duration {
 	}
 
 	return time.Duration(delay)
+}
+
+// retryDelay honors a server-requested wait from err when it exceeds the
+// backoff, but never waits longer than MaxDelay.
+func (r *Retryer) retryDelay(attempt int, err error) time.Duration {
+	delay := r.backoffDelay(attempt)
+	var re *RetryableError
+	if errors.As(err, &re) && re.RetryAfter > delay {
+		delay = min(re.RetryAfter, r.config.MaxDelay)
+	}
+	return delay
 }
 
 // Circuit breaker methods
@@ -278,6 +299,15 @@ func unwrapRetryable(err error) error {
 		return re.Err
 	}
 	return err
+}
+
+// contextDoneError reports err when it already names the deadline or
+// cancellation, and the context's own reason otherwise.
+func contextDoneError(ctx context.Context, err error) error {
+	if wrapped := wrapContextError(err); errors.Is(wrapped, ErrTimeout) || errors.Is(wrapped, ErrContextCanceled) {
+		return wrapped
+	}
+	return wrapContextError(ctx.Err())
 }
 
 // isNetworkError checks if an error is likely a network-related error.

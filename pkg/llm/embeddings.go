@@ -124,28 +124,20 @@ func (c *embeddingClient) embedDirect(ctx context.Context, texts []string) ([][]
 
 		httpResp, err := c.httpClient.Do(httpReq)
 		if err != nil {
-			return &RetryableError{Err: fmt.Errorf("send request: %w", err)}
+			return &RetryableError{Err: wrapContextError(fmt.Errorf("send request: %w", err))}
 		}
 		defer httpResp.Body.Close() //nolint:errcheck // Best-effort close after read
 
 		respBody, err := io.ReadAll(httpResp.Body)
 		if err != nil {
-			return fmt.Errorf("read response: %w", err)
+			return wrapContextError(fmt.Errorf("read response: %w", err))
 		}
 
 		if httpResp.StatusCode != http.StatusOK {
-			if httpResp.StatusCode >= 500 {
-				return &RetryableError{
-					Err: &APIError{
-						StatusCode: httpResp.StatusCode,
-						Body:       string(respBody),
-					},
-				}
-			}
-			return &APIError{
+			return classifyAPIError(&APIError{
 				StatusCode: httpResp.StatusCode,
 				Body:       string(respBody),
-			}
+			}, httpResp.Header)
 		}
 
 		var resp embeddingResponse
