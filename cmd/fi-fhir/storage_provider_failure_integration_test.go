@@ -115,13 +115,9 @@ func TestIntegration_StorageProvider_MinIOFailures(t *testing.T) {
 			if rc != nil {
 				t.Errorf("Open(%s): returned a non-nil reader alongside error %v", path, err)
 			}
-		}
-
-		rc, err := provider.Open(ctx, missing)
-		if err == nil {
-			_ = rc.Close()
-		} else if !strings.Contains(err.Error(), "object not found: "+wantPath) {
-			t.Errorf("Open(%s): error %q; want the Stat shape %q", missing, err, "object not found: "+wantPath)
+			if want := "object not found: " + path; !strings.Contains(err.Error(), want) {
+				t.Errorf("Open(%s): error %q; want the Stat shape %q", path, err, want)
+			}
 		}
 	})
 
@@ -173,13 +169,22 @@ func TestIntegration_StorageProvider_MinIOFailures(t *testing.T) {
 			t.Fatalf("BucketExists(%s) = %v, %v; want false, nil", bucket, ok, err)
 		}
 
+		// parsePath reads s3://<other>/key as a key under the default bucket,
+		// so the missing bucket has to be this provider's default to be addressed.
+		missingCfg := cfg
+		missingCfg.DefaultBucket = bucket
+		missingProvider, err := storage.NewMinIOProvider(missingCfg)
+		if err != nil {
+			t.Fatalf("NewMinIOProvider(bucket %s): %v", bucket, err)
+		}
+
 		prefix := "s3://" + bucket + "/" + runPrefix
-		if files, err := provider.List(ctx, prefix); err == nil {
+		if files, err := missingProvider.List(ctx, prefix); err == nil {
 			t.Errorf("List(%s): want error for a bucket that was never created, got %d entries", prefix, len(files))
 		}
 
 		path := prefix + "object.txt"
-		if _, err := provider.Stat(ctx, path); err == nil {
+		if _, err := missingProvider.Stat(ctx, path); err == nil {
 			t.Errorf("Stat(%s): want error for a bucket that was never created, got nil", path)
 		}
 
