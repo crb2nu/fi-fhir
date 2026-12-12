@@ -237,41 +237,31 @@ func (c *openAIClient) complete(ctx context.Context, req CompletionRequest, form
 
 		httpResp, err := c.httpClient.Do(httpReq)
 		if err != nil {
-			return &RetryableError{Err: fmt.Errorf("send request: %w", err)}
+			return &RetryableError{Err: wrapContextError(fmt.Errorf("send request: %w", err))}
 		}
 		defer httpResp.Body.Close() //nolint:errcheck // Best-effort close after read
 
 		respBody, err := io.ReadAll(httpResp.Body)
 		if err != nil {
-			return fmt.Errorf("read response: %w", err)
+			return wrapContextError(fmt.Errorf("read response: %w", err))
 		}
 
 		// Handle error responses
 		if httpResp.StatusCode != http.StatusOK {
-			// Check if retryable (5xx errors)
-			if httpResp.StatusCode >= 500 {
-				return &RetryableError{
-					Err: &APIError{
-						StatusCode: httpResp.StatusCode,
-						Body:       string(respBody),
-					},
-				}
-			}
-
-			// Parse error response for better error message
-			var errResp errorResponse
-			if json.Unmarshal(respBody, &errResp) == nil && errResp.Error.Message != "" {
-				return &APIError{
-					StatusCode: httpResp.StatusCode,
-					Body:       errResp.Error.Message,
-					Code:       errResp.Error.Code,
-				}
-			}
-
-			return &APIError{
+			apiErr := &APIError{
 				StatusCode: httpResp.StatusCode,
 				Body:       string(respBody),
 			}
+
+			// Parse error response for better error message; 5xx bodies
+			// are kept raw.
+			var errResp errorResponse
+			if httpResp.StatusCode < 500 && json.Unmarshal(respBody, &errResp) == nil && errResp.Error.Message != "" {
+				apiErr.Body = errResp.Error.Message
+				apiErr.Code = errResp.Error.Code
+			}
+
+			return classifyAPIError(apiErr, httpResp.Header)
 		}
 
 		// Parse successful response

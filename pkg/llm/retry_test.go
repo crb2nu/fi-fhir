@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"errors"
+	"math"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -168,6 +169,9 @@ func TestRetryerDo_ContextCanceled(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("error = %v, want context.Canceled", err)
 	}
+	if !errors.Is(err, ErrContextCanceled) {
+		t.Errorf("error = %v, want ErrContextCanceled", err)
+	}
 }
 
 func TestRetryerDo_ContextDeadline(t *testing.T) {
@@ -186,6 +190,9 @@ func TestRetryerDo_ContextDeadline(t *testing.T) {
 
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error = %v, want context.DeadlineExceeded", err)
+	}
+	if !errors.Is(err, ErrTimeout) {
+		t.Errorf("error = %v, want ErrTimeout", err)
 	}
 }
 
@@ -482,5 +489,101 @@ func TestIsNetworkError(t *testing.T) {
 			}
 			t.Errorf("isNetworkError(%v) = %v, want %v", errStr, got, tt.want)
 		}
+	}
+}
+
+func TestParseRetryAfter(t *testing.T) {
+	now := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name  string
+		value string
+		want  time.Duration
+	}{
+		{"missing", "", 0},
+		{"delta seconds", "2", 2 * time.Second},
+		{"delta seconds with spaces", " 3 ", 3 * time.Second},
+		{"zero", "0", 0},
+		{"negative", "-5", 0},
+		{"fractional", "1.5", 0},
+		{"garbage", "soon", 0},
+		{"http date in future", "Sat, 12 Dec 2026 10:00:30 GMT", 30 * time.Second},
+		{"http date in past", "Sat, 12 Dec 2026 09:59:00 GMT", 0},
+		{"overflowing seconds", "99999999999999999", time.Duration(math.MaxInt64)},
+		{"out of int64 range", "999999999999999999999", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := parseRetryAfter(tt.value, now); got != tt.want {
+				t.Errorf("parseRetryAfter(%q) = %v, want %v", tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRetryerRetryDelay(t *testing.T) {
+	r := NewRetryer(RetryConfig{BaseDelay: 10 * time.Millisecond, MaxDelay: 50 * time.Millisecond})
+
+	tests := []struct {
+		name string
+		err  error
+		want time.Duration
+	}{
+		{"no Retry-After uses backoff", &RetryableError{Err: errors.New("x")}, 10 * time.Millisecond},
+		{"shorter Retry-After keeps backoff", &RetryableError{Err: errors.New("x"), RetryAfter: time.Millisecond}, 10 * time.Millisecond},
+		{"longer Retry-After wins", &RetryableError{Err: errors.New("x"), RetryAfter: 30 * time.Millisecond}, 30 * time.Millisecond},
+		{"Retry-After capped at MaxDelay", &RetryableError{Err: errors.New("x"), RetryAfter: time.Hour}, 50 * time.Millisecond},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := r.retryDelay(0, tt.err); got != tt.want {
+				t.Errorf("retryDelay() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRetryerDo_RetryAfterCappedAtMaxDelay(t *testing.T) {
+	r := NewRetryer(RetryConfig{MaxRetries: 2, BaseDelay: time.Millisecond, MaxDelay: 5 * time.Millisecond})
+
+	calls := 0
+	start := time.Now()
+	err := r.Do(context.Background(), func() error {
+		calls++
+		if calls < 3 {
+			return &RetryableError{Err: errors.New("rate limited"), RetryAfter: time.Hour}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Do() error = %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Errorf("Do() took %v, want each wait capped at MaxDelay (5ms)", elapsed)
+	}
+}
+
+func TestWrapContextError(t *testing.T) {
+	plain := errors.New("plain")
+	if got := wrapContextError(plain); got != plain {
+		t.Errorf("wrapContextError(plain) = %v, want unchanged", got)
+	}
+	if got := wrapContextError(nil); got != nil {
+		t.Errorf("wrapContextError(nil) = %v, want nil", got)
+	}
+
+	canceled := wrapContextError(context.Canceled)
+	if !errors.Is(canceled, ErrContextCanceled) || !errors.Is(canceled, context.Canceled) {
+		t.Errorf("canceled = %v, want ErrContextCanceled and context.Canceled", canceled)
+	}
+	if errors.Is(canceled, ErrTimeout) {
+		t.Errorf("canceled = %v must not satisfy ErrTimeout", canceled)
+	}
+
+	deadline := wrapContextError(context.DeadlineExceeded)
+	if !errors.Is(deadline, ErrTimeout) || !errors.Is(deadline, context.DeadlineExceeded) {
+		t.Errorf("deadline = %v, want ErrTimeout and context.DeadlineExceeded", deadline)
+	}
+	if again := wrapContextError(deadline); again != deadline {
+		t.Errorf("wrapping twice = %v, want unchanged", again)
 	}
 }

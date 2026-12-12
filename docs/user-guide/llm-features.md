@@ -102,6 +102,39 @@ Each time the tab opens it asks `llmCapability` and shows one of:
 If the capability check itself does not answer, the panel says the status is
 unknown and still lets you send; each action reports its own error.
 
+### Timeouts and retries
+
+Every chat completion and embedding request in `pkg/llm` runs inside one retry
+envelope:
+
+- **Retried:** HTTP 5xx, HTTP 429 (rate limited) and transport errors such as a
+  refused connection or a request that hit the client `timeout`. Other 4xx
+  responses (400, 401, 403, 404, ...) fail at once.
+- **Backoff:** exponential from the base delay, doubling each attempt, capped at
+  the maximum delay. `DefaultRetryConfig()` is `MaxRetries` 3, `BaseDelay`
+  100ms, `MaxDelay` 5s, `Jitter` 0.2. The chat client takes these from
+  `max_retries`, `retry_base_delay` and `retry_max_delay` (defaults 3, 100ms and
+  5s, no jitter); the embedding client uses `max_retries` (default 3) with a
+  100ms base and 5s maximum delay.
+- **`Retry-After`:** a 429's `Retry-After` header (delta-seconds or an HTTP
+  date) is honored when it asks for longer than the backoff, but a single wait
+  never exceeds the maximum delay. A missing, negative or unparseable value
+  adds no wait.
+- **Timeout:** `timeout` (default 30s for chat, 60s for embeddings) bounds each
+  attempt, not the whole call. Pass a context deadline to bound the call.
+- **Cancellation:** a canceled context stops the call at once and is not
+  retried. Neither cancellation nor a context deadline counts towards the
+  circuit breaker, which opens after 5 consecutive failed calls and lets a
+  request through again after 30s.
+
+Callers can test the returned error with `errors.Is`:
+
+| Sentinel | Returned when | Also satisfies |
+|----------|---------------|----------------|
+| `llm.ErrRateLimited` | every attempt got HTTP 429 | `errors.As(err, &apiErr)` with `apiErr.StatusCode == 429` |
+| `llm.ErrTimeout` | the client `timeout` or the context deadline expired | `context.DeadlineExceeded` |
+| `llm.ErrContextCanceled` | the caller canceled the context | `context.Canceled` |
+
 ---
 
 ## Warning Explanations
