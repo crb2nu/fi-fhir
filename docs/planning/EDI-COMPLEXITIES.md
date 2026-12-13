@@ -1157,8 +1157,9 @@ testdata/edi/
 
 ## References
 
-- [X12 837P Implementation Guide (5010)](https://x12.org/products/5010-702)
-- [X12 276/277 Implementation Guide (005010X212)](https://x12.org/products/5010-276-277)
+- [X12 837P (005010X222) examples](https://x12.org/examples/005010x222)
+- [X12 276/277 (005010X212) examples](https://x12.org/examples/005010x212)
+- [X12 Glass (licensed implementation guides)](https://x12.org/products/glass)
 - [CMS EDI Requirements](https://www.cms.gov/medicare/billing/electronicbillingeditrans)
 - [Washington Publishing Company Guides](https://www.wpc-edi.com/)
 - [Stedi EDI Reference](https://www.stedi.com/edi)

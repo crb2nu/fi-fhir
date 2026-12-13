@@ -299,7 +299,7 @@ var testCases = []struct {
 |------------|---------|--------|
 | LOINC Table | Code definitions | https://loinc.org/downloads/ |
 | SNOMED CT | US Edition files | https://www.nlm.nih.gov/healthit/snomedct/ |
-| ICD-10-CM | Code list | https://www.cms.gov/medicare/coding |
+| ICD-10-CM | Code list | https://www.cms.gov/medicare/coding-billing/icd-10-codes |
 | UMLS | Cross-walks | https://uts.nlm.nih.gov/uts/ |
 
 ## See Also
@@ -312,5 +312,5 @@ var testCases = []struct {
 
 - [LOINC User's Guide](https://loinc.org/kb/users-guide/)
 - [SNOMED CT Editorial Guide](https://confluence.ihtsdotools.org/display/DOCEG)
-- [ICD-10-CM Guidelines](https://www.cdc.gov/nchs/icd/icd10cm.htm)
+- [ICD-10-CM Files and Guidelines](https://www.cdc.gov/nchs/icd/icd-10-cm/files.html)
 - [FHIR Terminology Services](https://www.hl7.org/fhir/terminology-service.html)
