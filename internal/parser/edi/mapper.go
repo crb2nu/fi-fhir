@@ -1,6 +1,7 @@
 package edi
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -447,7 +448,8 @@ func mapCLPToPayment(loop *Loop835Claim) events.ClaimPayment {
 	// CLP05: Patient Responsibility Amount, as stated by the payer. Without
 	// it, derive the amount from PR adjustments; most payers report
 	// deductible and coinsurance on the service lines, not the claim.
-	if amt, err := strconv.ParseFloat(clp.GetElement(5), 64); err == nil {
+	// ParseFloat accepts "NaN" and "Inf", which would break JSON encoding.
+	if amt, err := strconv.ParseFloat(clp.GetElement(5), 64); err == nil && !math.IsNaN(amt) && !math.IsInf(amt, 0) {
 		payment.PatientResponsibility = amt
 	} else {
 		payment.PatientResponsibility = sumPatientResponsibilityCAS(loop.CAS)

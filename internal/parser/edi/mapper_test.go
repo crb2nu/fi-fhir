@@ -1119,6 +1119,15 @@ CAS*PR*2*10.00~
 `,
 			want: 30.00,
 		},
+		{
+			name: "non-finite CLP05 falls back to the sum",
+			body: `CLP*CLAIM001*1*150.00*100.00*NaN*12*PAYERID123*11~
+CAS*PR*1*20.00~
+SVC*HC:99213*150.00*100.00**1~
+CAS*PR*2*10.00~
+`,
+			want: 30.00,
+		},
 	}
 
 	for _, tt := range tests {
