@@ -1155,6 +1155,11 @@ func extractPlanDates(entity *Loop271Entity) (time.Time, time.Time) {
 			planEnd = parseEDIDate(dtpDate)
 		case "291": // Plan period, commonly RD8
 			periodBegin, periodEnd = parseEDIDateRange(dtp.GetElement(2), dtpDate)
+			// A single 291 date says when the plan applies, not when it
+			// ends; leave plan end unset rather than inventing one.
+			if !strings.Contains(dtpDate, "-") {
+				periodEnd = time.Time{}
+			}
 		}
 	}
 

@@ -955,6 +955,7 @@ func TestMap837ToEvents_RD8ServiceLineDate(t *testing.T) {
 	}{
 		{"D8", orig, "2024-01-10"},
 		{"RD8 uses range start", "DTP*472*RD8*20240105-20240112~", "2024-01-05"},
+		{"RD8 malformed start is zero", "DTP*472*RD8*2024XX05-20240112~", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -990,6 +991,8 @@ func TestMap271ToEvents_DatePeriod291(t *testing.T) {
 		{"291 after 346/347 loses", begin, end + "DTP*291*RD8*20240301-20250228~", "2024-01-01", "2024-12-31"},
 		{"291 before 346/347 loses", "DTP*291*RD8*20240301-20250228~" + begin, end, "2024-01-01", "2024-12-31"},
 		{"291 fills missing 347", begin, "DTP*291*RD8*20240301-20250228~", "2024-01-01", "2025-02-28"},
+		{"291 D8 sets begin only", "DTP*291*D8*20240301~", "", "2024-03-01", ""},
+		{"291 malformed end", "DTP*291*RD8*20240301-2025XX28~", "", "2024-03-01", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
