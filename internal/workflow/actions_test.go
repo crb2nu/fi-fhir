@@ -500,8 +500,8 @@ func TestHTTPActionsBoundErrorBody(t *testing.T) {
 					}
 					return
 				}
-				if max := len(a.prefix) + maxErrorBodyBytes + len(marker); len(msg) > max {
-					t.Errorf("error length = %d, want at most %d", len(msg), max)
+				if maxLen := len(a.prefix) + maxErrorBodyBytes + len(marker); len(msg) > maxLen {
+					t.Errorf("error length = %d, want at most %d", len(msg), maxLen)
 				}
 				if !strings.HasPrefix(msg, a.prefix) {
 					t.Errorf("error %.80q does not start with %q", msg, a.prefix)
