@@ -98,6 +98,16 @@ func (m *MinIOProvider) Open(ctx context.Context, path string) (io.ReadCloser, e
 		return nil, fmt.Errorf("failed to get object s3://%s/%s: %w", bucket, key, err)
 	}
 
+	// GetObject is lazy: without this the server is first contacted on Read,
+	// so a missing key or a rejected credential would surface far from Open.
+	if _, err := obj.Stat(); err != nil {
+		_ = obj.Close() // Ignore close error on already-failed path
+		if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+			return nil, fmt.Errorf("object not found: s3://%s/%s", bucket, key)
+		}
+		return nil, fmt.Errorf("failed to get object s3://%s/%s: %w", bucket, key, err)
+	}
+
 	// Check for gzip extension - transparent decompression
 	if strings.HasSuffix(key, ".gz") {
 		gz, err := gzip.NewReader(obj)
