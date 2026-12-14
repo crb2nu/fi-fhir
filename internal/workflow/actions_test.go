@@ -1,10 +1,15 @@
 package workflow
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"gitlab.flexinfer.ai/libs/fi-fhir/internal/integration/fhirout"
 	"gitlab.flexinfer.ai/libs/fi-fhir/pkg/events"
+	"gitlab.flexinfer.ai/libs/fi-fhir/pkg/fhir"
 )
 
 func TestRenderTemplate(t *testing.T) {
@@ -398,4 +403,113 @@ func TestLogActionCoverage(t *testing.T) {
 			t.Errorf("logAction error: %v", err)
 		}
 	})
+}
+
+func TestReadErrorBodyTruncationBoundary(t *testing.T) {
+	const marker = "...(truncated)"
+
+	exact := readErrorBody(strings.NewReader(strings.Repeat("a", maxErrorBodyBytes)))
+	if exact != strings.Repeat("a", maxErrorBodyBytes) {
+		t.Errorf("body of exactly %d bytes changed: len=%d", maxErrorBodyBytes, len(exact))
+	}
+
+	over := readErrorBody(strings.NewReader(strings.Repeat("a", maxErrorBodyBytes+1)))
+	if want := strings.Repeat("a", maxErrorBodyBytes) + marker; over != want {
+		t.Errorf("body of %d bytes: got len=%d, want %q suffix and len=%d", maxErrorBodyBytes+1, len(over), marker, len(want))
+	}
+}
+
+// TestHTTPActionsBoundErrorBody checks that an upstream error body is read
+// and quoted only up to maxErrorBodyBytes, and that short bodies are quoted
+// verbatim as before. It uses 400 because the retry layer closes the body of
+// a retryable status such as 500 before the action reads it.
+func TestHTTPActionsBoundErrorBody(t *testing.T) {
+	const marker = "...(truncated)"
+	noRetry := map[string]string{"retry_max": "0"}
+
+	actions := []struct {
+		name   string
+		prefix string
+		call   func(url string) error
+	}{
+		{
+			name:   "webhook",
+			prefix: "webhook returned 400: ",
+			call: func(url string) error {
+				return webhookAction(context.Background(), map[string]interface{}{"type": "test"},
+					map[string]string{"url": url, "retry_max": "0"})
+			},
+		},
+		{
+			name:   "fhir resource",
+			prefix: "FHIR server returned 400: ",
+			call: func(url string) error {
+				return sendFHIRResource(context.Background(), http.DefaultClient, url,
+					&fhir.Patient{ResourceType: "Patient"}, noRetry)
+			},
+		},
+		{
+			name:   "fhir bundle",
+			prefix: "FHIR server returned 400: ",
+			call: func(url string) error {
+				return sendFHIRBundle(context.Background(), http.DefaultClient, url,
+					&fhir.Bundle{ResourceType: "Bundle", Type: "transaction"}, noRetry)
+			},
+		},
+		{
+			name:   "athena",
+			prefix: "athena API returned error 400: ",
+			call: func(url string) error {
+				return athenaAction(context.Background(), map[string]interface{}{"type": "test"},
+					map[string]string{
+						"athena_base_url":   url,
+						"athena_practiceid": "195900",
+						"athena_endpoint":   "/patients",
+						"retry_max":         "0",
+					})
+			},
+		},
+	}
+
+	bodies := []struct {
+		name string
+		body string
+	}{
+		{name: "large body", body: strings.Repeat("x", 1<<20+1)},
+		{name: "short body", body: `{"issue":"bad request"}`},
+	}
+
+	for _, a := range actions {
+		for _, b := range bodies {
+			t.Run(a.name+"/"+b.name, func(t *testing.T) {
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = w.Write([]byte(b.body))
+				}))
+				defer server.Close()
+
+				err := a.call(server.URL)
+				if err == nil {
+					t.Fatal("expected error for 400 response")
+				}
+				msg := err.Error()
+
+				if len(b.body) <= maxErrorBodyBytes {
+					if want := a.prefix + b.body; msg != want {
+						t.Errorf("error = %q, want %q", msg, want)
+					}
+					return
+				}
+				if max := len(a.prefix) + maxErrorBodyBytes + len(marker); len(msg) > max {
+					t.Errorf("error length = %d, want at most %d", len(msg), max)
+				}
+				if !strings.HasPrefix(msg, a.prefix) {
+					t.Errorf("error %.80q does not start with %q", msg, a.prefix)
+				}
+				if !strings.HasSuffix(msg, marker) {
+					t.Errorf("error does not end with %q", marker)
+				}
+			})
+		}
+	}
 }
