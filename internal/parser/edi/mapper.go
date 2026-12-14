@@ -399,10 +399,10 @@ func mapSV1ToServiceLine(loop *Loop2400, lineNum int) events.ServiceLine {
 	for _, dtp := range loop.DTP {
 		// DTP01=472 is Service Date
 		if dtp.GetElement(1) == "472" {
-			// DTP02: Date Time Period Format Qualifier (D8=single date)
-			// DTP03: Date
+			// DTP02: D8 (single date) or RD8 (range). ServiceLine has one
+			// date field, so a range contributes its start.
 			if date := dtp.GetElement(3); date != "" {
-				line.ServiceDate = parseEDIDate(date)
+				line.ServiceDate, _ = parseEDIDateRange(dtp.GetElement(2), date)
 			}
 		}
 	}
@@ -1138,7 +1138,7 @@ func mapAAAToErrors(aaaSegments []*Segment) []events.EligibilityValidationError 
 
 // extractPlanDates extracts plan begin/end dates from entity DTP segments
 func extractPlanDates(entity *Loop271Entity) (time.Time, time.Time) {
-	var planBegin, planEnd time.Time
+	var planBegin, planEnd, periodBegin, periodEnd time.Time
 
 	if entity == nil {
 		return planBegin, planEnd
@@ -1153,7 +1153,22 @@ func extractPlanDates(entity *Loop271Entity) (time.Time, time.Time) {
 			planBegin = parseEDIDate(dtpDate)
 		case "347": // Plan end
 			planEnd = parseEDIDate(dtpDate)
+		case "291": // Plan period, commonly RD8
+			periodBegin, periodEnd = parseEDIDateRange(dtp.GetElement(2), dtpDate)
+			// A single 291 date says when the plan applies, not when it
+			// ends; leave plan end unset rather than inventing one.
+			if !strings.Contains(dtpDate, "-") {
+				periodEnd = time.Time{}
+			}
 		}
+	}
+
+	// Explicit 346/347 win over 291 regardless of segment order.
+	if planBegin.IsZero() {
+		planBegin = periodBegin
+	}
+	if planEnd.IsZero() {
+		planEnd = periodEnd
 	}
 
 	return planBegin, planEnd
@@ -1302,6 +1317,20 @@ func mapAAARejectReason(code string) string {
 		return desc
 	}
 	return "Reject Reason: " + code
+}
+
+// parseEDIDateRange parses a DTP03 value according to its DTP02 format
+// qualifier. D8 (or any non-range format) yields start == end. RD8 is
+// CCYYMMDD-CCYYMMDD; each half is parsed on its own, so a malformed half is
+// zero without discarding the other. An empty format is treated as RD8 when
+// the value contains '-', since some senders omit DTP02.
+func parseEDIDateRange(format, value string) (start, end time.Time) {
+	if format != "RD8" && (format != "" || !strings.Contains(value, "-")) {
+		start = parseEDIDate(value)
+		return start, start
+	}
+	first, second, _ := strings.Cut(value, "-")
+	return parseEDIDate(first), parseEDIDate(second)
 }
 
 // parseEDIDate parses X12 date formats (CCYYMMDD or YYMMDD)
@@ -1771,15 +1800,7 @@ func buildClaimStatusInquiry(inquiry *Loop276Inquiry) events.ClaimStatusInquiry 
 		dateStr := dtp.GetElement(3)
 		switch qual {
 		case "472": // Service Date
-			// Could be range (RD8) or single date (D8)
-			format := dtp.GetElement(2)
-			if format == "RD8" && len(dateStr) >= 16 {
-				result.ServiceDateStart = parseEDIDate(dateStr[0:8])
-				result.ServiceDateEnd = parseEDIDate(dateStr[8:16])
-			} else {
-				result.ServiceDateStart = parseEDIDate(dateStr)
-				result.ServiceDateEnd = result.ServiceDateStart
-			}
+			result.ServiceDateStart, result.ServiceDateEnd = parseEDIDateRange(dtp.GetElement(2), dateStr)
 		}
 	}
 

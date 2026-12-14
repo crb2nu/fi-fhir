@@ -2,7 +2,9 @@ package edi
 
 import (
 	"os"
+	"strings"
 	"testing"
+	"time"
 
 	"gitlab.flexinfer.ai/libs/fi-fhir/pkg/events"
 )
@@ -843,6 +845,215 @@ func TestMapStatusCode(t *testing.T) {
 			got := mapStatusCode(tt.code)
 			if got != tt.want {
 				t.Errorf("mapStatusCode(%s) = %s, want %s", tt.code, got, tt.want)
+			}
+		})
+	}
+}
+
+// parseTxWithDTP loads an EDI fixture, replaces oldSeg with newSeg (empty
+// removes it), and returns the first transaction.
+func parseTxWithDTP(t *testing.T, fixture, oldSeg, newSeg string) *Transaction {
+	t.Helper()
+	content, err := os.ReadFile("../../../testdata/edi/" + fixture)
+	if err != nil {
+		t.Fatalf("failed to read test file: %v", err)
+	}
+	// Drop line breaks between segments so oldSeg can span two of them.
+	raw := strings.NewReplacer("\r", "", "\n", "").Replace(string(content))
+	if !strings.Contains(raw, oldSeg) {
+		t.Fatalf("fixture %s does not contain %q", fixture, oldSeg)
+	}
+	raw = strings.Replace(raw, oldSeg, newSeg, 1)
+	result, err := NewParser().Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	return result.Interchange.FunctionalGroups[0].Transactions[0]
+}
+
+func ediDate(t *testing.T, s string) time.Time {
+	t.Helper()
+	if s == "" {
+		return time.Time{}
+	}
+	d, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		t.Fatalf("bad test date %q: %v", s, err)
+	}
+	return d
+}
+
+func TestParseEDIDateRange_RD8(t *testing.T) {
+	tests := []struct {
+		name       string
+		format     string
+		value      string
+		start, end string
+	}{
+		{"D8 single date", "D8", "20240110", "2024-01-10", "2024-01-10"},
+		{"RD8 range", "RD8", "20240101-20240131", "2024-01-01", "2024-01-31"},
+		{"missing format with dash", "", "20240101-20240131", "2024-01-01", "2024-01-31"},
+		{"missing format single date", "", "20240110", "2024-01-10", "2024-01-10"},
+		{"RD8 malformed end", "RD8", "20240101-2024013", "2024-01-01", ""},
+		{"RD8 malformed start", "RD8", "2024AB01-20240131", "", "2024-01-31"},
+		{"RD8 no dash", "RD8", "20240101", "2024-01-01", ""},
+		{"RD8 empty", "RD8", "", "", ""},
+		{"empty", "", "", "", ""},
+		{"D8 with range value", "D8", "20240101-20240131", "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			start, end := parseEDIDateRange(tt.format, tt.value)
+			if !start.Equal(ediDate(t, tt.start)) {
+				t.Errorf("start = %v, want %q", start, tt.start)
+			}
+			if !end.Equal(ediDate(t, tt.end)) {
+				t.Errorf("end = %v, want %q", end, tt.end)
+			}
+		})
+	}
+}
+
+func TestMap276ToEvents_RD8ServiceDate(t *testing.T) {
+	const orig = "DTP*472*RD8*20240101-20240115~"
+	tests := []struct {
+		name       string
+		seg        string
+		start, end string
+	}{
+		{"D8", "DTP*472*D8*20240110~", "2024-01-10", "2024-01-10"},
+		{"RD8", "DTP*472*RD8*20240101-20240131~", "2024-01-01", "2024-01-31"},
+		{"RD8 malformed end", "DTP*472*RD8*20240101-2024XX31~", "2024-01-01", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tx := parseTxWithDTP(t, "276_request.edi", orig, tt.seg)
+			reqs, err := Map276ToEvents(tx, "test_source")
+			if err != nil {
+				t.Fatalf("Map276ToEvents failed: %v", err)
+			}
+			if len(reqs) != 1 {
+				t.Fatalf("expected 1 request, got %d", len(reqs))
+			}
+			inq := reqs[0].Inquiry
+			if !inq.ServiceDateStart.Equal(ediDate(t, tt.start)) {
+				t.Errorf("ServiceDateStart = %v, want %q", inq.ServiceDateStart, tt.start)
+			}
+			if !inq.ServiceDateEnd.Equal(ediDate(t, tt.end)) {
+				t.Errorf("ServiceDateEnd = %v, want %q", inq.ServiceDateEnd, tt.end)
+			}
+		})
+	}
+}
+
+func TestMap837ToEvents_RD8ServiceLineDate(t *testing.T) {
+	const orig = "DTP*472*D8*20240110~"
+	tests := []struct {
+		name string
+		seg  string
+		want string
+	}{
+		{"D8", orig, "2024-01-10"},
+		{"RD8 uses range start", "DTP*472*RD8*20240105-20240112~", "2024-01-05"},
+		{"RD8 malformed start is zero", "DTP*472*RD8*2024XX05-20240112~", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tx := parseTxWithDTP(t, "837p_minimal.edi", orig, tt.seg)
+			claims, err := Map837ToEvents(tx, "test_source")
+			if err != nil {
+				t.Fatalf("Map837ToEvents failed: %v", err)
+			}
+			if len(claims) != 1 || len(claims[0].Claim.ServiceLines) == 0 {
+				t.Fatalf("expected 1 claim with service lines, got %+v", claims)
+			}
+			got := claims[0].Claim.ServiceLines[0].ServiceDate
+			if !got.Equal(ediDate(t, tt.want)) {
+				t.Errorf("ServiceDate = %v, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMap271ToEvents_DatePeriod291(t *testing.T) {
+	const (
+		begin = "DTP*346*D8*20240101~"
+		end   = "DTP*347*D8*20241231~"
+	)
+	tests := []struct {
+		name               string
+		replaceBegin       string
+		replaceEnd         string
+		wantBegin, wantEnd string
+	}{
+		{"346/347 only", begin, end, "2024-01-01", "2024-12-31"},
+		{"291 only", "DTP*291*RD8*20240301-20250228~", "", "2024-03-01", "2025-02-28"},
+		{"291 after 346/347 loses", begin, end + "DTP*291*RD8*20240301-20250228~", "2024-01-01", "2024-12-31"},
+		{"291 before 346/347 loses", "DTP*291*RD8*20240301-20250228~" + begin, end, "2024-01-01", "2024-12-31"},
+		{"291 fills missing 347", begin, "DTP*291*RD8*20240301-20250228~", "2024-01-01", "2025-02-28"},
+		{"291 D8 sets begin only", "DTP*291*D8*20240301~", "", "2024-03-01", ""},
+		{"291 malformed end", "DTP*291*RD8*20240301-2025XX28~", "", "2024-03-01", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			content, err := os.ReadFile("../../../testdata/edi/271_response.edi")
+			if err != nil {
+				t.Fatalf("failed to read test file: %v", err)
+			}
+			raw := strings.Replace(string(content), begin, tt.replaceBegin, 1)
+			raw = strings.Replace(raw, end, tt.replaceEnd, 1)
+			result, err := NewParser().Parse(raw)
+			if err != nil {
+				t.Fatalf("Parse failed: %v", err)
+			}
+			resps, err := Map271ToEvents(result.Interchange.FunctionalGroups[0].Transactions[0], "test_source")
+			if err != nil {
+				t.Fatalf("Map271ToEvents failed: %v", err)
+			}
+			if len(resps) != 1 {
+				t.Fatalf("expected 1 response, got %d", len(resps))
+			}
+			if !resps[0].PlanBeginDate.Equal(ediDate(t, tt.wantBegin)) {
+				t.Errorf("PlanBeginDate = %v, want %s", resps[0].PlanBeginDate, tt.wantBegin)
+			}
+			if !resps[0].PlanEndDate.Equal(ediDate(t, tt.wantEnd)) {
+				t.Errorf("PlanEndDate = %v, want %s", resps[0].PlanEndDate, tt.wantEnd)
+			}
+		})
+	}
+}
+
+func TestMap270ToEvents_RD8DatePeriod291(t *testing.T) {
+	const orig = "DTP*291*D8*20240115~"
+	tests := []struct {
+		name                          string
+		seg                           string
+		service, rangeStart, rangeEnd string
+	}{
+		{"D8 sets service date", orig, "2024-01-15", "", ""},
+		{"RD8 sets range", "DTP*291*RD8*20240101-20240131~", "", "2024-01-01", "2024-01-31"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// The mapper reads DTP*291 from the 2110C EQ loop, so move the
+			// fixture's subscriber-level DTP after EQ.
+			tx := parseTxWithDTP(t, "270_inquiry.edi", orig+"EQ*30~", "EQ*30~"+tt.seg)
+			inqs, err := Map270ToEvents(tx, "test_source")
+			if err != nil {
+				t.Fatalf("Map270ToEvents failed: %v", err)
+			}
+			if len(inqs) != 1 {
+				t.Fatalf("expected 1 inquiry, got %d", len(inqs))
+			}
+			got := inqs[0].Inquiry
+			if !got.ServiceDate.Equal(ediDate(t, tt.service)) {
+				t.Errorf("ServiceDate = %v, want %q", got.ServiceDate, tt.service)
+			}
+			if !got.DateRangeStart.Equal(ediDate(t, tt.rangeStart)) {
+				t.Errorf("DateRangeStart = %v, want %q", got.DateRangeStart, tt.rangeStart)
+			}
+			if !got.DateRangeEnd.Equal(ediDate(t, tt.rangeEnd)) {
+				t.Errorf("DateRangeEnd = %v, want %q", got.DateRangeEnd, tt.rangeEnd)
 			}
 		})
 	}
