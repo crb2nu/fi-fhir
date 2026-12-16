@@ -1058,3 +1058,97 @@ func TestMap270ToEvents_RD8DatePeriod291(t *testing.T) {
 		})
 	}
 }
+
+func TestMap835PatientResponsibility(t *testing.T) {
+	const header = `ISA*00*          *00*          *ZZ*PAYER          *ZZ*PROVIDER       *240115*0800*^*00501*000000002*0*P*:~
+GS*HR*PAYER*PROVIDER*20240115*0800*2*X*005010X221A1~
+ST*835*0002*005010X221A1~
+BPR*I*100.00*C*CHK************20240115~
+TRN*1*123456789*1234567890~
+N1*PR*MEDICARE*PI*CMS~
+N1*PE*SMITH MEDICAL CLINIC*XX*1234567890~
+LX*1~
+`
+	const trailer = `SE*20*0002~
+GE*1*2~
+IEA*1*000000002~`
+
+	tests := []struct {
+		name string
+		body string
+		want float64
+	}{
+		{
+			name: "CLP05 wins over the CAS sum",
+			body: `CLP*CLAIM001*1*150.00*100.00*45.00*12*PAYERID123*11~
+CAS*PR*1*20.00~
+SVC*HC:99213*150.00*100.00**1~
+CAS*PR*2*10.00~
+`,
+			want: 45.00,
+		},
+		{
+			name: "no CLP05, PR on service lines only",
+			body: `CLP*CLAIM001*1*200.00*120.00**12*PAYERID123*11~
+CAS*CO*45*20.00~
+SVC*HC:99213*120.00*70.00**1~
+CAS*PR*1*30.00*1*2*20.00~
+SVC*HC:85025*80.00*50.00**1~
+CAS*PR*3*10.00~
+`,
+			want: 60.00,
+		},
+		{
+			name: "no CLP05, PR at claim and service-line level",
+			body: `CLP*CLAIM001*1*200.00*120.00**12*PAYERID123*11~
+CAS*PR*1*25.00~
+SVC*HC:99213*120.00*80.00**1~
+CAS*PR*2*15.00~
+CAS*CO*45*25.00~
+SVC*HC:85025*80.00*40.00**1~
+CAS*PR*3*5.00~
+`,
+			want: 45.00,
+		},
+		{
+			name: "malformed CLP05 falls back to the sum",
+			body: `CLP*CLAIM001*1*150.00*100.00*abc*12*PAYERID123*11~
+CAS*PR*1*20.00~
+SVC*HC:99213*150.00*100.00**1~
+CAS*PR*2*10.00~
+`,
+			want: 30.00,
+		},
+		{
+			name: "non-finite CLP05 falls back to the sum",
+			body: `CLP*CLAIM001*1*150.00*100.00*NaN*12*PAYERID123*11~
+CAS*PR*1*20.00~
+SVC*HC:99213*150.00*100.00**1~
+CAS*PR*2*10.00~
+`,
+			want: 30.00,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := NewParser().Parse(header + tt.body + trailer)
+			if err != nil {
+				t.Fatalf("Parse failed: %v", err)
+			}
+
+			tx := result.Interchange.FunctionalGroups[0].Transactions[0]
+			remittances, err := Map835ToEvents(tx, "test_source")
+			if err != nil {
+				t.Fatalf("Map835ToEvents failed: %v", err)
+			}
+			if len(remittances) != 1 {
+				t.Fatalf("expected 1 remittance event, got %d", len(remittances))
+			}
+
+			if got := remittances[0].Payment.PatientResponsibility; got != tt.want {
+				t.Errorf("PatientResponsibility = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

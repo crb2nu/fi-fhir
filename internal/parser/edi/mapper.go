@@ -1,6 +1,7 @@
 package edi
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -442,14 +443,19 @@ func mapCLPToPayment(loop *Loop835Claim) events.ClaimPayment {
 	for _, cas := range loop.CAS {
 		adj := mapCASToAdjustment(cas)
 		payment.Adjustments = append(payment.Adjustments, adj...)
+	}
 
-		// Calculate patient responsibility from PR adjustments
-		if cas.GetElement(1) == "PR" {
-			for i := 2; i <= 18; i += 3 {
-				if amtStr := cas.GetElement(i + 1); amtStr != "" {
-					amt, _ := strconv.ParseFloat(amtStr, 64)
-					payment.PatientResponsibility += amt
-				}
+	// CLP05: Patient Responsibility Amount, as stated by the payer. Without
+	// it, derive the amount from PR adjustments; most payers report
+	// deductible and coinsurance on the service lines, not the claim.
+	// ParseFloat accepts "NaN" and "Inf", which would break JSON encoding.
+	if amt, err := strconv.ParseFloat(clp.GetElement(5), 64); err == nil && !math.IsNaN(amt) && !math.IsInf(amt, 0) {
+		payment.PatientResponsibility = amt
+	} else {
+		payment.PatientResponsibility = sumPatientResponsibilityCAS(loop.CAS)
+		for _, svc := range loop.ServiceLines {
+			if svc != nil {
+				payment.PatientResponsibility += sumPatientResponsibilityCAS(svc.CAS)
 			}
 		}
 	}
@@ -461,6 +467,24 @@ func mapCLPToPayment(loop *Loop835Claim) events.ClaimPayment {
 	}
 
 	return payment
+}
+
+// sumPatientResponsibilityCAS totals the amounts of the PR-group CAS
+// segments in segs.
+func sumPatientResponsibilityCAS(segs []*Segment) float64 {
+	var total float64
+	for _, cas := range segs {
+		if cas == nil || cas.GetElement(1) != "PR" {
+			continue
+		}
+		for i := 2; i <= 18; i += 3 {
+			if amtStr := cas.GetElement(i + 1); amtStr != "" {
+				amt, _ := strconv.ParseFloat(amtStr, 64)
+				total += amt
+			}
+		}
+	}
+	return total
 }
 
 // mapCASToAdjustment maps a CAS segment to ClaimAdjustment(s)

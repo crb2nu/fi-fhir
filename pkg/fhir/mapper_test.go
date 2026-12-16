@@ -1489,9 +1489,10 @@ func TestUSCoreMapperMapEOBPatientResponsibility(t *testing.T) {
 		Payer: events.Provider{OrganizationName: "Test Payer"},
 		Payee: events.Provider{OrganizationName: "Test Payee"},
 		Payment: events.ClaimPayment{
-			Status:        "Processed",
-			ChargedAmount: 500.00,
-			PaidAmount:    350.00,
+			Status:                "Processed",
+			ChargedAmount:         500.00,
+			PaidAmount:            350.00,
+			PatientResponsibility: 75.00,
 			Adjustments: []events.ClaimAdjustment{
 				{Group: "PR", ReasonCode: "1", Amount: 50.00},  // Deductible
 				{Group: "PR", ReasonCode: "2", Amount: 25.00},  // Copay
@@ -1512,6 +1513,44 @@ func TestUSCoreMapperMapEOBPatientResponsibility(t *testing.T) {
 
 	if patientResponsibility != 75.00 {
 		t.Errorf("Patient responsibility = %v, want 75.00", patientResponsibility)
+	}
+}
+
+// An 835 that reports PR only on service lines has no claim-level PR
+// adjustments; the total must still carry the event's patient responsibility.
+func TestUSCoreMapperMapEOBPatientResponsibilityServiceLineOnly(t *testing.T) {
+	mapper := NewUSCoreMapper()
+
+	event := &events.ClaimAdjudicatedEvent{
+		Payer: events.Provider{OrganizationName: "Test Payer"},
+		Payee: events.Provider{OrganizationName: "Test Payee"},
+		Payment: events.ClaimPayment{
+			Status:                "Processed",
+			ChargedAmount:         200.00,
+			PaidAmount:            120.00,
+			PatientResponsibility: 60.00,
+			Adjustments: []events.ClaimAdjustment{
+				{Group: "CO", ReasonCode: "45", Amount: 20.00},
+			},
+			ServiceLinePayments: []events.ServiceLinePayment{
+				{ProcedureCode: "99213", ChargedAmount: 200.00, PaidAmount: 120.00},
+			},
+		},
+	}
+
+	eob := mapper.MapExplanationOfBenefit(event)
+
+	var found bool
+	for _, total := range eob.Total {
+		if len(total.Category.Coding) > 0 && total.Category.Coding[0].Code == "deductible" {
+			found = true
+			if total.Amount.Value != 60.00 {
+				t.Errorf("Patient responsibility = %v, want 60.00", total.Amount.Value)
+			}
+		}
+	}
+	if !found {
+		t.Error("EOB has no patient responsibility total")
 	}
 }
 

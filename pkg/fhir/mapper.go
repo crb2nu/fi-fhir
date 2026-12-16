@@ -2111,14 +2111,10 @@ func (m *USCoreMapper) mapEOBTotals(event *events.ClaimAdjudicatedEvent) []EOBTo
 		},
 	})
 
-	// Patient responsibility (sum of PR adjustments)
-	patientAmount := 0.0
-	for _, adj := range event.Payment.Adjustments {
-		if adj.Group == "PR" {
-			patientAmount += adj.Amount
-		}
-	}
-	if patientAmount > 0 {
+	// Patient responsibility as computed by the source mapper (835 CLP05,
+	// or PR adjustments at claim and service-line level). Payment.Adjustments
+	// holds claim-level adjustments only, so re-summing it would understate.
+	if patientAmount := event.Payment.PatientResponsibility; patientAmount > 0 {
 		totals = append(totals, EOBTotal{
 			Category: CodeableConcept{
 				Coding: []Coding{
