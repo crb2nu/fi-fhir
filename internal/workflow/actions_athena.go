@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 )
@@ -140,9 +139,9 @@ func athenaAction(ctx context.Context, event interface{}, config map[string]stri
 
 	// Check response
 	if resp.StatusCode >= 400 {
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody := readErrorBody(resp.Body)
 		httpSpan.SetStatus(SpanStatusError, fmt.Sprintf("Athena API %d", resp.StatusCode))
-		return fmt.Errorf("athena API returned error %d: %s", resp.StatusCode, string(respBody))
+		return fmt.Errorf("athena API returned error %d: %s", resp.StatusCode, respBody)
 	}
 
 	httpSpan.SetStatus(SpanStatusOK, "")

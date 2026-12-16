@@ -507,6 +507,18 @@ func truncateForError(s string, limit int) string {
 	return s[:limit] + "...(truncated)"
 }
 
+// maxErrorBodyBytes bounds how much of an upstream error response body is
+// read into memory and quoted in the returned error.
+const maxErrorBodyBytes = 4096
+
+// readErrorBody reads at most maxErrorBodyBytes of an error response body.
+// It reads one byte past the limit so that a body of exactly the limit is not
+// marked truncated.
+func readErrorBody(r io.Reader) string {
+	b, _ := io.ReadAll(io.LimitReader(r, maxErrorBodyBytes+1))
+	return truncateForError(string(b), maxErrorBodyBytes)
+}
+
 // webhookAction sends an event to an HTTP endpoint with rate limiting, retry, and circuit breaker support.
 // Config options:
 //   - url: Target URL (required, supports templates)
@@ -642,9 +654,9 @@ func webhookAction(ctx context.Context, event interface{}, config map[string]str
 
 	// Check response
 	if resp.StatusCode >= 400 {
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody := readErrorBody(resp.Body)
 		httpSpan.SetStatus(SpanStatusError, fmt.Sprintf("HTTP %d", resp.StatusCode))
-		return fmt.Errorf("webhook returned %d: %s", resp.StatusCode, string(respBody))
+		return fmt.Errorf("webhook returned %d: %s", resp.StatusCode, respBody)
 	}
 
 	httpSpan.SetStatus(SpanStatusOK, "")
@@ -919,9 +931,9 @@ func sendFHIRResource(ctx context.Context, client *http.Client, endpoint string,
 
 	// Check response
 	if resp.StatusCode >= 400 {
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody := readErrorBody(resp.Body)
 		httpSpan.SetStatus(SpanStatusError, fmt.Sprintf("FHIR %d", resp.StatusCode))
-		return fmt.Errorf("FHIR server returned %d: %s", resp.StatusCode, string(respBody))
+		return fmt.Errorf("FHIR server returned %d: %s", resp.StatusCode, respBody)
 	}
 
 	httpSpan.SetStatus(SpanStatusOK, "")
@@ -1021,9 +1033,9 @@ func sendFHIRBundle(ctx context.Context, client *http.Client, endpoint string, b
 
 	// Check response
 	if resp.StatusCode >= 400 {
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody := readErrorBody(resp.Body)
 		httpSpan.SetStatus(SpanStatusError, fmt.Sprintf("FHIR %d", resp.StatusCode))
-		return fmt.Errorf("FHIR server returned %d: %s", resp.StatusCode, string(respBody))
+		return fmt.Errorf("FHIR server returned %d: %s", resp.StatusCode, respBody)
 	}
 
 	httpSpan.SetStatus(SpanStatusOK, "")
