@@ -2114,7 +2114,9 @@ func (m *USCoreMapper) mapEOBTotals(event *events.ClaimAdjudicatedEvent) []EOBTo
 	// Patient responsibility as computed by the source mapper (835 CLP05,
 	// or PR adjustments at claim and service-line level). Payment.Adjustments
 	// holds claim-level adjustments only, so re-summing it would understate.
-	if patientAmount := event.Payment.PatientResponsibility; patientAmount > 0 {
+	// A reversal (835 CLP02 = 22) carries a negative amount; keep it, as the
+	// benefit total above does.
+	if patientAmount := event.Payment.PatientResponsibility; patientAmount != 0 {
 		totals = append(totals, EOBTotal{
 			Category: CodeableConcept{
 				Coding: []Coding{

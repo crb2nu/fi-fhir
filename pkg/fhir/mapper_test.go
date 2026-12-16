@@ -7284,3 +7284,38 @@ func TestMapRelatedPerson_JSONSerialization(t *testing.T) {
 		t.Error("JSON missing relationship code")
 	}
 }
+
+// A reversal (835 CLP02 = 22) carries a negative patient responsibility; the
+// EOB total must keep it, sign included, rather than drop it.
+func TestUSCoreMapperMapEOBPatientResponsibilityReversal(t *testing.T) {
+	mapper := NewUSCoreMapper()
+
+	event := &events.ClaimAdjudicatedEvent{
+		Payer: events.Provider{OrganizationName: "Test Payer"},
+		Payee: events.Provider{OrganizationName: "Test Payee"},
+		Payment: events.ClaimPayment{
+			Status:                "Reversal of Previous Payment",
+			ChargedAmount:         -150.00,
+			PaidAmount:            -105.00,
+			PatientResponsibility: -45.00,
+			Adjustments: []events.ClaimAdjustment{
+				{Group: "PR", ReasonCode: "1", Amount: -45.00},
+			},
+		},
+	}
+
+	eob := mapper.MapExplanationOfBenefit(event)
+
+	var found bool
+	for _, total := range eob.Total {
+		if len(total.Category.Coding) > 0 && total.Category.Coding[0].Code == "deductible" {
+			found = true
+			if total.Amount.Value != -45.00 {
+				t.Errorf("Patient responsibility = %v, want -45.00", total.Amount.Value)
+			}
+		}
+	}
+	if !found {
+		t.Error("reversal EOB has no patient responsibility total")
+	}
+}
