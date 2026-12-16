@@ -7,11 +7,214 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+### Added
+
+- A source profile can now admit a real ADT^A01 feed that carries segments outside the kernel's MSH/EVN/PID/PV1/NTE set by naming them.
+  - In `hl7v2.tolerance.ignored_segments`.
+  - Naming them in `hl7v2.tolerance.ignored_segments` — for example `[NK1, IN1, GT1, ZPI]`.
+  - It is opt-in per profile: without the list a frame with any other segment is refused exactly as before (`AR`, `CR` in commit-acknowledgment mode, HTTP 422, batch quarantine), and a segment that is neither admitted nor listed is still refused.
+  - Each ignored segment is removed before mapping, so its content never reaches the canonical event or the FHIR delivery, and is recorded as one `IGNORED_SEGMENT` diagnostic at `segments[<position>].<ID>` (name and position, never content).
+  - The compiler refuses malformed names, duplicates, more than 32 names, and the segments the kernel itself reads (MSH, EVN, PID, PV1, NTE); the blanket `unknown_segments` switch stays refused.
+  - Existing stored profiles keep their digests.
+  - `make adt-ignored-segments` and its negative control (`ignoredsegmentleak` tag) run in `test:mllp-runtime`.
+  - See `docs/user-guide/source-profiles.md#segments-the-kernel-ignores`.
+
+- Deployment artifacts can now source `FI_FHIR_TELEMETRY_CORRELATION_KEY` from a Secret.
+  - The Helm chart gains `config.observability.correlationKeySecret`, which renders a `secretKeyRef` only when `name` is set.
+  - Where: `deploy/helm/fi-fhir/values.yaml`, `templates/deployment.yaml`.
+  - The Kubernetes base reads `fi-fhir-telemetry`/`correlation-key` through an optional `secretKeyRef` (`deploy/kubernetes/base/deployment.yaml`).
+  - `scripts/check-runtime-config.sh` adds a required check that both use `secretKeyRef` and that no file under `deploy/` gives the variable a literal value.
+  - `docs/operations/PRODUCTION-HARDENING.md` documents how to create the Secret.
+
+- 271 dependents now map to a real `Coverage.relationship`.
+  - `EligibilityResponseEvent` gains `DependentRelationshipCode` (JSON `dependent_relationship_code`), set from the 2100D INS02 by the EDI mapper, and `mapCoverageRelationship` maps X12 `01`/`19`/`G8` to subscriber-relationship `spouse`/`child`/`other`.
+  - Where: `internal/parser/edi/mapper.go`; `pkg/fhir/mapper.go`.
+  - Unmapped or missing codes remain data-absent `unknown`; the self case is unchanged.
+
+- `TestIntegration_ETLMinIOSink` drives `sink.MinIOSink` against the MinIO service `test:integration` already starts.
+  - Building the sink both through `NewMinIOSink` and `NewMinIOSinkFromProvider`.
+  - Where: `cmd/fi-fhir/etl_minio_sink_integration_test.go`.
+  - It covers `Validate`, `Write` (read back byte-for-byte through `Provider()`), `Exists` for written and missing keys, `List` under a random per-run prefix, and `Delete`, then empties the prefix in `t.Cleanup` so `-count=2` proves isolation.
+  - Without `FI_FHIR_MINIO_ENDPOINT` or `MINIO_ENDPOINT` it skips.
+  - Refs #18; the ETL source half stays open because `pkg/etl/source` has no MinIO source.
+
+- Definition authoring now reports the static-registry entries it cannot offer instead of dropping them silently.
+  - `(*Registry).Omissions` and `(*Service).RegistryOmissions` return each omitted integration id with a bounded reason code chosen by error identity, never error text.
+  - Bounded reason code — `ENTRY_UNKNOWN`, `ENTRY_INVALID`, `FORMAT_UNSUPPORTED`, `DIGEST_MISMATCH`, `PAIR_UNRESOLVED`, `UNKNOWN`.
+  - Where: `internal/integration/lifecycle/authoring`, same `ReadRole` check as `RegistryArtifacts`.
+  - GraphQL gains the `operatorRead` field `integrationRegistryOmissions: [IntegrationRegistryOmission!]!`, and the Definitions tab's new-definition form shows "n registry entries could not be resolved" under the registry pair picker, with each id and code in a disclosure.
+  - `integrationRegistryArtifacts` is unchanged.
+
+- `TestIntegration_StorageProvider_MinIO` exercises `Put`, `Open`, `Stat`, `List`, `ListRecursive`.
+  - `Exists` and `Delete` on `storage.MinIOProvider` against the `test:integration` MinIO service, for both `s3://bucket/key` and default-bucket paths, under a per-run prefix emptied in `t.Cleanup`.
+  - It skips naming `FI_FHIR_MINIO_ENDPOINT`/`MINIO_ENDPOINT` when no endpoint is set (`cmd/fi-fhir/storage_provider_integration_test.go`, `minioStorageConfig` in `cmd/fi-fhir/integration_helpers_test.go`; refs #18).
+
+- `fi_fhir_delivery_attempts_total` now publishes all six delivery outcomes at zero from startup.
+  - Before this, the first delivery after each restart was lost to `increase()`, and the family was missing until traffic arrived.
+  - The fi-fhir climb (`.loom/climb.yaml`) gains a `delivery` summit: the 7-day delivery attempt success ratio built from those counters, with a target of 0.99.
+  - A test fails if that summit names a series the registry does not expose.
+
+- Lab results carry the report time.
+  - `LabResultEvent.ReportedAt` (JSON `reported_at`, omitted when unset) is OBR-22 in an ORU^R01, else MSH-7, parsed with the strict HL7 date/time grammar and required to the minute; an OBR-22 or MSH-7 without an offset takes the message's explicit offset, else the profile's default zone, and an invalid OBR-22 is an `INVALID_DTM` warning.
+  - Where: `internal/parser/hl7v2/datetime.go` `extractLabReportTime`.
+  - `MapLabResult` sets `DiagnosticReport.issued` from it and from nothing else, which closes the two `us-core-9` errors in the official-validator ledger (114 findings, 1 error left: the default example MRN system).
+  - The value is source-derived, so replays of a message produce the same Bundle.
+  - Compatibility: the stored canonical payload gains an optional field, and `DecodeCanonicalEventPayload` rejects unknown fields, so a binary older than this change cannot decode a lab payload written by a newer one (relevant to a rollback with lab results still queued for delivery); payloads written before the change decode unchanged.
+
 ### Changed
 
 - Planning notes under `.loom/` (execution specs, the worklog and the decision journal) are no longer tracked; `.gitignore` keeps them out.
   - The repository mirrors to a public host. Code comments and docs that cite a note by name keep the citation.
   - `scripts/worklog.sh check` and `scripts/decisions.sh check` pass on a clone that has no entries.
+
+- **The default MRN identifier system is now the source namespace.** An `MR` identifier with no assigning authority.
+  - The `Patient.MRN` field the mapper backfills as one, are emitted under `urn:fi-fhir:source:<source>` instead of the example URL `http://hospital.example.org/mrn`; with no source the identifier has no system, like every other bare identifier, and `NewUSCoreMapper` no longer configures `MR` at all.
+  - Where: a `pkg/fhir` caller that sets no `USCoreMapper.Source`, or a legacy workflow event with no `source`; `pkg/fhir/mapper.go`.
+  - The HL7 validator ledger loses its last error: 113 findings, 0 errors.
+  - **The Patient conditional-update key does not change:** the durable `fhir` transport never keyed on the example URL, because `fhirout` already qualified a bare MRN as `urn:fi-fhir:source:<source>|<mrn>`, and since the mapper used a different system every delivered Patient with a bare MRN carried the MRN twice, once under the example URL and once under the key.
+  - It now carries it once, under the key, so a server that already holds such patients matches and updates them rather than creating new ones; because the update replaces the whole Patient, the `http://hospital.example.org/mrn` identifier disappears from each patient the next time it is delivered, and a client that searches `identifier=http://hospital.example.org/mrn|<mrn>` stops finding them.
+  - To give MRNs a real system, send the assigning authority (PID-3 CX.4) and map it in the profile's `identifiers.assigning_authority_map` (that does change the key, so patients already on a server are written again under the new key); a `pkg/fhir` caller can set `IdentifierSystemMap["MR"]`.
+  - No setting brings the example URL back.
+  - No automatic migration ships because no FHIR server fed by fi-fhir holds real data today; to drop the leftover example identifiers without waiting for redelivery, remove them on the server or reload it.
+
+- `fi-fhir serve` now loads the batch source's REAL-check credentials for definition authoring only on a replica that composes authoring.
+  - `newDefinitionAuthoringRuntime` reads no credentials, `bind` loads them and builds the REAL validator, and a REAL check before `bind` is refused as `ErrModeUnavailable`.
+  - Builds the REAL validator — a credential error still fails startup with "configure definition authoring real validation"
+  - Where: `cmd/fi-fhir/definition_authoring_runtime.go`, `cmd/fi-fhir/main.go`.
+
+- `test:ui-e2e`: the operator-bundle stack now composes a terminology mapping store.
+  - `ui/e2e/run.sh` runs `fi-fhir terminology init` on the bundle database and exports `FI_FHIR_TERMINOLOGY_DB_URL` for that stack only.
+  - `ui/e2e/fixture.sh` seeds two synthetic mappings with `terminology mapping upload`.
+  - Capture V7 (`ui/e2e/visual.spec.ts`) must now reach Browse instead of accepting the "not configured" preflight, and `ui/docs/DESIGN.md` is updated to match.
+
+- `test:ui-e2e` capture V7 (`terminology-browse.png`) now requires the Mappings table with the seeded `E2E-GLU` row instead of accepting "No mappings" or…
+  - `test:ui-e2e` capture V7 (`terminology-browse.png`) now requires the Mappings table with the seeded `E2E-GLU` row instead of accepting "No mappings" or "Mappings could not be loaded", so an empty or unreachable terminology store fails the job.
+  - Where: `ui/e2e/visual.spec.ts`.
+
+- CI: `test:capture-redactor` sources `scripts/ci/validated_tree_gate.sh`.
+  - So on a `main` push pipeline it ends green without re-running when the merge train already proved the same tree, like the other test jobs.
+  - It ran in full on `main` until now only because its branch was cut before the gate existed.
+
+- CI: every `security:*` job runs again on every `main` push pipeline.
+  - *` job — `security:trivy`, `security:govulncheck`, `security:gosec`, `security:npm-audit-ui`, `security:npm-audit-sdk`, `security:license-check`.
+  - They no longer source `scripts/ci/validated_tree_gate.sh`, so they do not skip when the merge train already proved the same tree: the vulnerability scans read advisory databases that change daily.
+  - `scripts/ci/validated_tree_skip_test.sh` now fails if any `security:*` job sources the gate.
+  - Tests, lints and `build:binary` still skip.
+  - Decision: Cody, 2026-12-03.
+
+- CI: `main`'s push pipeline no longer re-runs the proofs the Mills merge train already ran on the same tree.
+  - A new `.pre` job, `ci:validated-tree` (`ci/validated-tree.yml`, `scripts/ci/validated_tree_skip.sh`, ported from loom-core), compares the merge commit's tree with the MR's `mills-mq/train-*` commit and asks the API whether that commit's last pipeline is a successful `api` pipeline on that ref; on that proof the 61 jobs the train runs end green with one `validated-tree skip:` line naming the proving pipeline.
+  - Image builds, image scans, `deploy:*`, `mirror:github`, `radar-scan`, the benchmarks and tags, schedules and manual runs never skip, and any doubt runs the pipeline in full.
+  - Kill switch: `CI_VALIDATED_TREE_SKIP=false`.
+  - Decision: Cody, 2026-12-03.
+
+- The browser gate's E1-1 journey now proves STATIC validation end to end (`ui/e2e/operator-bundle.spec.ts`).
+  - After its `SOURCE_NOT_MOUNTED` negative control, it starts a short-lived `fi-fhir serve` that mounts the compiled MLLP revision (`ui/e2e/mount-replica.ts`).
+  - It waits until the bundle API reports that replica's fresh heartbeat with the revision digest, and the replica id must end in the child's pid.
+  - It then asserts `SOURCE_MOUNTED` and the draft reaching `validated` through STATIC.
+  - SKIP is still recorded once through the UI, and approval rests on STATIC evidence.
+  - `ui/e2e/run.sh` passes the binary, registry and PostgreSQL settings to Playwright.
+  - The replica logs to `logs/api-e1-mount.log`, which the panic scan covers.
+
+- The capture redactor now masks every segment a real ADT feed carries before a sample is stored.
+  - Capture redactor — `session.RedactCapturedHL7v2`, used for captured and peeked samples only.
+  - Its field table grows from seven segments to twenty (MSH, EVN, PD1, ROL, PV2, DB1, OBX, AL1, DG1, DRG, PR1, ACC and NTE added; PV1 extended to its clinicians, patient locations and care dates; PID-33 and IN2-12 added), every field past a table segment's HL7 v2.5.1 field count is masked, and every other segment — Z-segments, ORC, OBR, IN3, UB1, UB2, PDA, IAM, CON and anything a vendor invents — is denied by default: each non-empty field becomes `REDACTED` and empty fields stay empty.
+  - `SFT` is the one pass-through segment.
+  - A redacted A01 still parses, classifies, and runs in Preview.
+  - The pasted-sample redactor is unchanged.
+  - Where: `internal/integration/session/redact_capture.go`, the published table in `docs/operations/PHI-RETENTION.md` ("Captured and peeked samples"), which a test now reads and holds equal to the code; `make capture-redactor`, `make capture-redactor-negative-control` and CI job `test:capture-redactor` (`ci/test-capture-redactor.yml`), whose negative control turns default deny off under the `capturedenyleak` build tag and requires the default-deny proof to fail.
+
+- The browser smoke gate's session Preview run budget drops from 60 s to 15 s.
+  - After measuring both Preview waits in the HTML reports of all 31 `test:ui-e2e` jobs from 2026-11-16 to 2026-11-30: the run took a median of 48 ms and at most 420 ms, the stream open a median of 89 ms and at most 370 ms.
+  - 2026-11-16 to 2026-11-30 — 62 samples each, three runners, no failure.
+  - Where: `PREVIEW_RUN_TIMEOUT` in `ui/e2e/support.ts`.
+  - The stream-open budget (`PREVIEW_STREAM_OPEN_TIMEOUT`) stays at 10 s because the client gives the stream 5 s to open after its two mutations, and the test must not fail a stream the client would accept.
+  - A Preview run that hangs now fails the gate after 15 s, not 60 s.
+
+### Deprecated
+
+- GraphQL `Query.events`, `Query.patientTimeline` and `Query.eventStatistics` are now marked `@deprecated`.
+  - They read the legacy projection store that `serve` no longer writes; use the operator canonical-event queries instead.
+  - No field is removed and behaviour is unchanged (`internal/api/graphql/schema.graphql`, regenerated `ui/src/lib/gen/graphql.ts`, `docs/planning/GRAPHQL-API.md`).
+  - `internal/api/graphql/generated.go` embeds the schema, so introspection reports the deprecation without regenerated Go.
+
+### Removed
+
+- **Breaking schema change:** GraphQL queries `activeEncounters`, `activeEncounter(id:)`, `activeEncounterByPatient(mrn:)` and `projectionStatus` are removed.
+  - Together with the `ActiveEncounter` and `ProjectionStatus` types.
+  - They never returned data in any deployment: the GraphQL service built its active-encounters projection without an event store and nothing ever fed it an event, so the encounter queries always answered an empty list or `null`, and `projectionStatus` reported that projection as `running` with zero positions.
+  - There is no replacement field that returns current encounter state.
+  - The durable admission record is readable through `operatorCanonicalEvents` (filter by `eventType`, `integration.operator` role), but nothing in the API derives a census from it.
+  - The `internal/api/graphql/projections` package is deleted; `pkg/eventsourcing/projections` and the CLI's `fi-fhir projection run|rebuild|status|list` commands, which run the active-encounters projection over a Postgres event store, are unchanged.
+  - The `clinical:read` role now covers `event`, `patient` and `patients`.
+
+- GraphQL `Subscription.eventStream` and its `EventFilter` input are removed.
+  - It was the last legacy read path over the pre-durable event store, which `serve` no longer writes, and the SSE transport refused it by design, so on `serve` it never streamed.
+  - In the IDE, HL7 intake loses its Live events tab (it only ever showed the streaming-unavailable notice on `serve`), and the Runtime Output panel now follows `workflowEvents` for the named workflow draft only: with no draft named it idles instead of tailing all events, and where `workflowEvents` cannot stream it shows the same unavailable notice as before.
+  - `workflowEvents`, `patientEvents` and `event(id:)` are unchanged.
+
+- GraphQL `Query.events`, `Query.patientTimeline` and `Query.eventStatistics` are removed, along with the types only they returned.
+  - Types only they returned — `EventConnection`, `EventEdge`, `EventOrderBy`, `EventOrderField`, `OrderDirection`, `PatientTimeline`, `TimelineEvent`, `EventStatistics`, `EventTypeCount`, `SourceCount`.
+  - They were deprecated in !326 because they read the legacy projection store that `serve` no longer writes; use the operator canonical-event queries (`operatorCanonicalEvents`, `operatorAdmissionStatistics`) instead.
+  - The `eventStream` subscription and `event(id:)` are unchanged.
+  - The clinical-read capability reported by `/api/auth/status` is now evaluated against `patients`, which carries the same `clinical:read` requirement.
+
+- GraphQL `projectionStatus` now reports only `active_encounters`, the one projection the GraphQL service runs.
+  - The `patient_timeline` and `event_statistics` projections had no reader in the GraphQL API since `patientTimeline` and `eventStatistics` were removed, so the service no longer builds, registers or feeds them, and it no longer reports them with placeholder values.
+  - The CLI's `fi-fhir projection run|rebuild|status|list` commands still run both, and `pkg/eventsourcing/projections` is unchanged.
+  - Internally, `QueryEvents` is removed from the GraphQL event store (in-memory and Postgres) together with the Go types only it used (`EventConnection`, `EventEdge`, `EventOrderBy`, `EventOrderField`, `OrderDirection`); nothing in the schema reached it.
+
+### Fixed
+
+- X12 DTP dates sent as a range now map to the correct start and end through a new helper, `parseEDIDateRange` in `internal/parser/edi/mapper.go`.
+  - Sent as a range — `RD8`, `CCYYMMDD-CCYYMMDD`.
+  - Before this fix, the 276 DTP*472 end date was always zero.
+  - The 837 service-line DTP*472 date was also zero; it now takes the range start.
+  - The 271 plan period `DTP*291` was ignored; it now fills plan begin and end when `346`/`347` are absent (a single-date `291` fills plan begin only), and explicit `346`/`347` still take precedence whatever order the segments arrive in.
+  - If one half of a range is malformed, only that half comes back as zero.
+  - When DTP02 is missing, a value containing `-` is read as a range.
+  - Tests are in `internal/parser/edi/mapper_test.go`.
+
+- The Definitions tab no longer drops a tenant's 501st definition revision.
+  - `(*PostgresCatalog).ListDefinitions` now takes a `(definition_id, revision_id)` keyset cursor that the snapshot primary key serves.
+  - Where: `internal/integration/lifecycle/definitions.go`.
+  - It still refuses a per-call limit above 500, an invalid tenant id, and now a half-empty or invalid cursor with `ErrInvalidCommand`.
+  - `(*Service).List` (`internal/integration/lifecycle/authoring/service.go`) reads pages of 500 until a short page and returns every revision in order.
+  - A tenant holding more than `MaxListedDefinitions` (5000) gets `ErrTooManyDefinitions`, which wraps `ErrInvalidRequest`, so GraphQL refuses it instead of returning a truncated list.
+
+- `pkg/llm` now retries HTTP 429 on both the chat and the embeddings path.
+  - Before returned it at once although `(*APIError).IsRetryable` called it retryable.
+  - A `Retry-After` header (delta-seconds or HTTP date) lengthens the wait up to `RetryConfig.MaxDelay` and never beyond it (`RetryableError.RetryAfter`, `pkg/llm/retry.go`, `pkg/llm/errors.go`).
+  - The previously unused sentinels are now returned: an exhausted 429 satisfies `errors.Is(err, llm.ErrRateLimited)` and still yields the `*APIError`, a client timeout or context deadline satisfies `llm.ErrTimeout` and `context.DeadlineExceeded`, and a canceled context satisfies `llm.ErrContextCanceled` and `context.Canceled` and is not retried.
+  - Callers that relied on a 429 failing fast now wait up to `MaxRetries` backoffs.
+  - `docs/user-guide/llm-features.md` gains a "Timeouts and retries" section.
+  - Refs #10.
+
+- `storage.MinIOProvider.Open` (`pkg/storage/minio.go`) now fails at `Open` when the object is missing, the credentials are rejected or the context is canceled.
+  - minio-go's `GetObject` does not contact the server until the first `Read` or `Stat`, so `Open` could hand back a reader whose first `Read` failed, far from the call site (`cmd/fi-fhir/storage.go`, `pkg/etl/sink/postgres.go`, `pkg/terminology/db/loader.go`).
+  - `Open` now calls `Stat` on the returned object (one HEAD request ahead of the GET the first `Read` makes), closes it on failure, reports a missing key as `object not found: s3://bucket/key` (the shape `Stat` already uses) and wraps every other error.
+  - New `TestIntegration_StorageProvider_MinIOFailures` (`cmd/fi-fhir/storage_provider_failure_integration_test.go`) pins the failure paths against the real MinIO service in `test:integration`: missing objects (plain and `.gz`), a wrong secret key that must never read as "object absent", a bucket that was never created, and a canceled context.
+  - It logs what `Open` returned before asserting, so the behaviour is recorded rather than assumed.
+  - Refs #18.
+
+- A failed dead-letter push in the workflow engine is no longer a bare stdout line.
+  - `(*Engine).sendToDLQ` (`internal/workflow/engine.go`) now calls the new `Metrics.DLQPushFailed` and emits one `log/slog` warning carrying `route_name`, `action_type`, `error_type` and the bounded error text, never the event.
+  - `InMemoryMetrics` counts it as `dlq_push_failed` (snapshot `DLQPushFailed`) and `PrometheusMetrics` exports `fi_fhir_workflow_dlq_push_failures_total`; neither changes the DLQ depth (`internal/workflow/metrics.go`, `internal/workflow/metrics_prometheus.go`).
+  - Custom `Metrics` implementations must add the method.
+  - Documented in `docs/planning/WORKFLOW-DSL.md` and `dashboards/alerting/README.md`.
+
+- Slice 5.1c-γ: the HL7 official validator ledger (`testdata/fhir/official/findings.ledger.txt`) drops from 157 findings with 28 errors to 116 with 3.
+  - Mapper fixes in `pkg/fhir/mapper.go`: the lab `DiagnosticReport.category` is `v2-0074#LAB` (US Core's LaboratorySlice) instead of a code `observation-category` does not define; the lab report's `effectiveDateTime` falls back to the earliest stated observation time; bare source-assigned ids on Location, Organization, Practitioner, PractitionerRole and RelatedPerson are qualified under `urn:fi-fhir:source:<source>` instead of `urn:ietf:rfc:3986`; a `PractitionerRole.code` or `CarePlan.category` the bound code system does not define is carried as text; `Goal.achievementStatus` uses the `terminology.hl7.org` code system.
+  - Thirteen errors were test-input defects (a toy OID, NPIs failing the Luhn check, an example-domain URL, a missing prescriber, contact and observation time) and the inputs were corrected.
+  - Three errors remain and are left visible: `issued` on the lab report (twice; the event does not carry the report time) and the mapper's default example MRN system (`docs/planning/FHIR-CONFORMANCE-MATRIX.md` §5.2).
+  - Identity note: a consumer that matched Location, Organization, Practitioner, PractitionerRole or RelatedPerson resources on `urn:ietf:rfc:3986|<id>` must match on the source system (or on the bare value when the mapper has no source); the durable `fhir` transport delivers none of these resource types, so its conditional-update keys are unchanged.
+
+- The Mapping Studio no longer drops `hl7v2.tolerance.ignored_segments` from a source profile.
+  - GraphQL `ToleranceConfig` gains `ignoredSegments: [String!]!` (empty when the profile names none) and `ToleranceConfigInput` an optional `ignoredSegments`; `updateProfile` keeps the stored list when the field is omitted and clears it on an explicit empty list.
+  - The Studio carries the list unchanged and in order through load, form edits of other fields, save, the YAML view and the executable session profile.
+  - There is no editor control for it yet, and names are still validated when the profile compiles, not on save.
 
 ### Security
 
@@ -19,6 +222,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - govulncheck reports GO-2026-6859 as reachable under Go 1.26.10: an HTTP/1 server crash from a `MaxBytesReader` header race in `net/http`; fixed in 1.26.11.
   - trivy flagged `github.com/moby/go-archive` 0.1.0 with CVE-2026-17106 (high); 0.3.0 carries the fix. It is an indirect, test-only dependency of testcontainers-go, as are the `moby/patternmatcher`, `moby/sys` and `logrus` patch moves that follow it.
   - `github.com/docker/docker` v28.5.1 (CVE-2026-41567, CVE-2026-42306) stays: that module path has no fixed release, and it is reached only from the testcontainers integration tests.
+
+- Go 1.26.12 in the module, CI and the container build (`go.mod`, `.gitlab-ci.yml` `GO_VERSION`, `Dockerfile` `GO_IMAGE`), and `golang.org/x/net` 0.64.0.
+  - govulncheck reports GO-2026-7037 and GO-2026-7049 (`net/http`) and GO-2026-7039 (`mime/multipart`) under Go 1.26.11; all three are fixed in 1.26.12.
+  - GO-2026-7051 and GO-2026-7052 affect both `net/http` in Go 1.26.11 and `golang.org/x/net` 0.62.0; they are fixed in Go 1.26.12 and x/net 0.64.0.
+  - x/net 0.64.0 requires `golang.org/x/crypto` 0.60.0, `x/sys` 0.50.0, `x/term` 0.48.0 and `x/text` 0.44.0, so those move with it, as do `x/mod` 0.42.0, `x/sync` 0.25.0 and `x/tools` 0.52.0 through `go get`'s version selection. No other dependency changes.
+
+- UI moves to SvelteKit 3.4, which clears the HIGH GHSA-3r8g-jcqq-3p5j that failed `security:npm-audit-ui`.
+  - Moves to SvelteKit 3.4 — Vite 8, vite-plugin-svelte 7, Svelte 5.59, TypeScript 6.0, adapter-static 4, vitest 4.1.
+  - Kit config moves from the removed `ui/svelte.config.js` into `ui/vite.config.ts`, `ui/tsconfig.json` extends `$app/tsconfig`, the `cookie` override is dropped because kit 3 ships cookie 2, and `+layout.svelte` and `IDEShell.svelte` read `$app/state` instead of the removed `$app/stores`.
+
+- The UI lockfile moves the transitive development dependency `cross-spawn` from 7.0.6 to 7.1.2 for GHSA-ghv9-86vm-4v8m (critical).
+  - `security:npm-audit-ui` began reporting on 2026-12-01.
+  - Lockfile only; no manifest or shipped code changes.
 
 ## [0.2.2] - 2026-11-08
 
