@@ -148,20 +148,24 @@ git clone https://github.com/crb2nu/fi-fhir.git
 cd fi-fhir
 make build
 
-# Or, with access to the canonical GitLab host:
-go install gitlab.flexinfer.ai/libs/fi-fhir/cmd/fi-fhir@latest
+# Or, with credentials for the canonical GitLab host (the project is private):
+GOPRIVATE=gitlab.flexinfer.ai go install gitlab.flexinfer.ai/libs/fi-fhir/cmd/fi-fhir@latest
 ```
+
+The module path is `gitlab.flexinfer.ai/libs/fi-fhir`, so `go install` against
+the GitHub mirror does not work; build from a clone instead. GitHub releases
+carry the WebAssembly kernel only, not CLI binaries.
 
 ### Docker
 
-Images are published to the canonical GitLab registry (requires access to
-that host); public users should build from source above.
+There is no public image. Release images go to a private registry, so build
+one from a clone:
 
 ```bash
-docker pull registry.gitlab.flexinfer.ai/libs/fi-fhir:latest
+docker build -t fi-fhir:latest .   # or: make docker-build
 
 # The entrypoint is the CLI, so pass a subcommand
-docker run --rm registry.gitlab.flexinfer.ai/libs/fi-fhir:latest version
+docker run --rm fi-fhir:latest version
 ```
 
 `fi-fhir serve` fails closed unless the authenticated preview runtime is
@@ -351,9 +355,17 @@ configuration, `workflow consume`, acknowledgment behavior, and outbox adapters.
 
 ## TypeScript SDK
 
+`@fi-fhir/sdk` is published to the canonical GitLab package registry, not to
+npmjs.org, so `npm install @fi-fhir/sdk` only works with the `@fi-fhir` scope
+pointed at that registry. Without access to it, build the SDK from a clone:
+
 ```bash
-npm install @fi-fhir/sdk
+cd sdk/typescript
+npm ci && npm run build   # writes dist/
 ```
+
+The SDK runs the `fi-fhir` binary from your `PATH` (or `FI_FHIR_PATH`); see
+[sdk/typescript/README.md](sdk/typescript/README.md).
 
 ```typescript
 import { parseHL7, Workflow } from '@fi-fhir/sdk';
