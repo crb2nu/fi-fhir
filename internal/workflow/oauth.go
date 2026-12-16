@@ -12,6 +12,13 @@ import (
 	"time"
 )
 
+// maxTokenResponseBytes caps how much of a token endpoint response is read
+// into memory. A client credentials token response is a small JSON object
+// (an access token, often a JWT of a few KiB, plus a handful of fields), so
+// 1 MiB leaves ample room while stopping a misbehaving or hostile endpoint
+// from making the process allocate without bound.
+const maxTokenResponseBytes = 1 << 20
+
 // OAuthTokenManager handles OAuth2 client credentials token management.
 type OAuthTokenManager struct {
 	mu          sync.RWMutex
@@ -109,14 +116,18 @@ func (m *OAuthTokenManager) fetchToken(config OAuthConfig, cacheKey string) (str
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	// Read response
-	body, err := io.ReadAll(resp.Body)
+	// Read response. Read one byte past the cap so a body of exactly the cap
+	// is accepted and a longer one is rejected instead of truncated.
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxTokenResponseBytes+1))
 	if err != nil {
 		return "", fmt.Errorf("failed to read token response: %w", err)
 	}
+	if len(body) > maxTokenResponseBytes {
+		return "", fmt.Errorf("token endpoint returned %d with a response body larger than %d bytes", resp.StatusCode, maxTokenResponseBytes)
+	}
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("token endpoint returned %d: %s", resp.StatusCode, string(body))
+		return "", fmt.Errorf("token endpoint returned %d: %s", resp.StatusCode, truncateForError(string(body), maxErrorBodyBytes))
 	}
 
 	// Parse response
