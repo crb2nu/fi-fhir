@@ -1,6 +1,7 @@
 package edi
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -1150,5 +1151,228 @@ CAS*PR*2*10.00~
 				t.Errorf("PatientResponsibility = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// map835Remits parses a synthetic single-transaction 835 whose header and
+// trailer wrap body, and maps it to remittance events.
+func map835Remits(t *testing.T, body string) []*events.ClaimAdjudicatedEvent {
+	t.Helper()
+	const header = `ISA*00*          *00*          *ZZ*SYNPAYER       *ZZ*SYNPROVIDER    *240115*0800*^*00501*000000003*0*T*:~
+GS*HR*SYNPAYER*SYNPROVIDER*20240115*0800*3*X*005010X221A1~
+ST*835*0003*005010X221A1~
+BPR*I*0.00*C*NON************20240115~
+TRN*1*SYNTRACE0001*1999999999~
+N1*PR*SYNTHETIC PAYER*PI*SYNPAYER01~
+N1*PE*SYNTHETIC CLINIC*XX*1999999999~
+LX*1~
+`
+	const trailer = `SE*20*0003~
+GE*1*3~
+IEA*1*000000003~`
+
+	result, err := NewParser().Parse(header + body + trailer)
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	tx := result.Interchange.FunctionalGroups[0].Transactions[0]
+	remittances, err := Map835ToEvents(tx, "test_source")
+	if err != nil {
+		t.Fatalf("Map835ToEvents failed: %v", err)
+	}
+	return remittances
+}
+
+// A stated CLP05 of zero is the payer saying the patient owes nothing, so it
+// must win over PR adjustments; only an absent CLP05 falls back to the PR sum.
+// Every case carries PR adjustments (claim 20.00 + service line 10.00 = 30.00)
+// so a stated zero and a missing CLP05 produce different results.
+func TestMap835PatientResponsibilityZeroVersusAbsent(t *testing.T) {
+	const prAdjustments = `CAS*PR*1*20.00~
+SVC*HC:99213*150.00*100.00**1~
+CAS*PR*2*10.00~
+`
+	tests := []struct {
+		name string
+		clp  string
+		want float64
+	}{
+		{
+			name: "CLP05 is 0",
+			clp:  "CLP*SYNCLM0001*1*150.00*100.00*0*12*SYNPCN0001*11~\n",
+			want: 0,
+		},
+		{
+			name: "CLP05 is 0.00",
+			clp:  "CLP*SYNCLM0001*1*150.00*100.00*0.00*12*SYNPCN0001*11~\n",
+			want: 0,
+		},
+		{
+			name: "CLP05 is empty",
+			clp:  "CLP*SYNCLM0001*1*150.00*100.00**12*SYNPCN0001*11~\n",
+			want: 30.00,
+		},
+		{
+			name: "CLP segment ends before CLP05",
+			clp:  "CLP*SYNCLM0001*1*150.00*100.00~\n",
+			want: 30.00,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			remittances := map835Remits(t, tt.clp+prAdjustments)
+			if len(remittances) != 1 {
+				t.Fatalf("expected 1 remittance event, got %d", len(remittances))
+			}
+			payment := remittances[0].Payment
+			if got := payment.PatientResponsibility; got != tt.want {
+				t.Errorf("PatientResponsibility = %v, want %v", got, tt.want)
+			}
+			// The PR adjustments stay on the event whichever source wins.
+			if len(payment.Adjustments) != 1 || payment.Adjustments[0].Group != "PR" || payment.Adjustments[0].Amount != 20.00 {
+				t.Errorf("Adjustments = %+v, want one claim-level PR of 20.00", payment.Adjustments)
+			}
+		})
+	}
+}
+
+// Reversals (CLP02 = 22) carry negated amounts. Patient responsibility must
+// keep its sign, whether stated in CLP05 or derived from negated PR
+// adjustments, and must not be clamped to zero or dropped.
+func TestMap835PatientResponsibilityReversal(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want float64
+	}{
+		{
+			name: "negative CLP05",
+			body: `CLP*SYNCLM0002*22*-150.00*-100.00*-45.00*12*SYNPCN0002*11~
+CAS*PR*1*-20.00~
+SVC*HC:99213*-150.00*-100.00**1~
+CAS*PR*2*-10.00~
+`,
+			want: -45.00,
+		},
+		{
+			name: "negative CLP05 without PR adjustments",
+			body: `CLP*SYNCLM0002*22*-150.00*-105.00*-45.00*12*SYNPCN0002*11~
+`,
+			want: -45.00,
+		},
+		{
+			name: "no CLP05, negated PR adjustments",
+			body: `CLP*SYNCLM0002*22*-150.00*-100.00**12*SYNPCN0002*11~
+CAS*PR*1*-20.00~
+SVC*HC:99213*-150.00*-100.00**1~
+CAS*PR*2*-10.00~
+`,
+			want: -30.00,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			remittances := map835Remits(t, tt.body)
+			if len(remittances) != 1 {
+				t.Fatalf("expected 1 remittance event, got %d", len(remittances))
+			}
+			payment := remittances[0].Payment
+			if payment.Status != "Reversal of Previous Payment" {
+				t.Errorf("Status = %q, want reversal", payment.Status)
+			}
+			if got := payment.PatientResponsibility; got != tt.want {
+				t.Errorf("PatientResponsibility = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// An original claim followed by its reversal in the same 835 maps to one
+// event per CLP, each keeping its own patient responsibility; the mapper does
+// not net, merge or drop either one.
+func TestMap835PatientResponsibilityOriginalThenReversal(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want []float64
+	}{
+		{
+			name: "both state CLP05",
+			body: `CLP*SYNCLM0003*1*150.00*105.00*45.00*12*SYNPCN0003*11~
+CAS*PR*1*45.00~
+CLP*SYNCLM0003*22*-150.00*-105.00*-45.00*12*SYNPCN0003*11~
+CAS*PR*1*-45.00~
+`,
+			want: []float64{45.00, -45.00},
+		},
+		{
+			name: "neither states CLP05",
+			body: `CLP*SYNCLM0003*1*150.00*105.00**12*SYNPCN0003*11~
+SVC*HC:99213*150.00*105.00**1~
+CAS*PR*1*30.00*1*2*15.00~
+CLP*SYNCLM0003*22*-150.00*-105.00**12*SYNPCN0003*11~
+SVC*HC:99213*-150.00*-105.00**1~
+CAS*PR*1*-30.00*1*2*-15.00~
+`,
+			want: []float64{45.00, -45.00},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			remittances := map835Remits(t, tt.body)
+			if len(remittances) != len(tt.want) {
+				t.Fatalf("expected %d remittance events, got %d", len(tt.want), len(remittances))
+			}
+			wantStatus := []string{"Processed as Primary", "Reversal of Previous Payment"}
+			var net float64
+			for i, r := range remittances {
+				if r.Payment.ClaimID != "SYNCLM0003" {
+					t.Errorf("event %d ClaimID = %q, want SYNCLM0003", i, r.Payment.ClaimID)
+				}
+				if r.Payment.Status != wantStatus[i] {
+					t.Errorf("event %d Status = %q, want %q", i, r.Payment.Status, wantStatus[i])
+				}
+				if got := r.Payment.PatientResponsibility; got != tt.want[i] {
+					t.Errorf("event %d PatientResponsibility = %v, want %v", i, got, tt.want[i])
+				}
+				net += r.Payment.PatientResponsibility
+			}
+			if net != 0 {
+				t.Errorf("net PatientResponsibility across original and reversal = %v, want 0", net)
+			}
+		})
+	}
+}
+
+// In the serialized event, a payer-stated zero must stay distinguishable from
+// a claim where the payer said nothing and there is nothing to derive.
+func TestMap835PatientResponsibilityZeroSurvivesJSON(t *testing.T) {
+	t.Skip("defect: events.ClaimPayment.PatientResponsibility is a float64 tagged " +
+		"`json:\"patient_responsibility,omitempty\"` (pkg/events/events.go), so a payer-stated " +
+		"CLP05=0 and an absent CLP05 with no PR adjustments both serialize with the field " +
+		"omitted; telling them apart needs a *float64 (or a separate 'stated' flag) on the " +
+		"public event type and its consumers, which is beyond a few-line fix")
+	stated := map835Remits(t, "CLP*SYNCLM0004*1*150.00*150.00*0*12*SYNPCN0004*11~\n")
+	absent := map835Remits(t, "CLP*SYNCLM0004*1*150.00*150.00**12*SYNPCN0004*11~\n")
+	if len(stated) != 1 || len(absent) != 1 {
+		t.Fatalf("expected 1 remittance event each, got %d and %d", len(stated), len(absent))
+	}
+
+	statedJSON, err := json.Marshal(stated[0].Payment)
+	if err != nil {
+		t.Fatalf("marshal stated: %v", err)
+	}
+	absentJSON, err := json.Marshal(absent[0].Payment)
+	if err != nil {
+		t.Fatalf("marshal absent: %v", err)
+	}
+	if !strings.Contains(string(statedJSON), `"patient_responsibility":0`) {
+		t.Errorf("CLP05=0 payment JSON has no patient_responsibility: %s", statedJSON)
+	}
+	if strings.Contains(string(absentJSON), `"patient_responsibility"`) {
+		t.Errorf("payment JSON without CLP05 or PR adjustments states a patient_responsibility: %s", absentJSON)
 	}
 }
