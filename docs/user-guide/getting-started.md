@@ -8,7 +8,7 @@ This guide walks you through parsing your first healthcare message, understandin
 
 ```bash
 # Clone the repository
-git clone https://gitlab.flexinfer.ai/libs/fi-fhir.git
+git clone https://github.com/crb2nu/fi-fhir.git
 cd fi-fhir
 
 # Build the CLI
@@ -20,21 +20,33 @@ make build
 
 ### Option 2: Go Install
 
+This needs credentials for the canonical GitLab host (the project is
+private). The module path is `gitlab.flexinfer.ai/libs/fi-fhir`, so `go install`
+against the GitHub mirror does not work.
+
 ```bash
-go install gitlab.flexinfer.ai/libs/fi-fhir/cmd/fi-fhir@latest
+GOPRIVATE=gitlab.flexinfer.ai go install gitlab.flexinfer.ai/libs/fi-fhir/cmd/fi-fhir@latest
 ```
 
 ### Option 3: Docker
 
+There is no public image; build one from the clone:
+
 ```bash
-docker pull registry.gitlab.flexinfer.ai/libs/fi-fhir:latest
-docker run registry.gitlab.flexinfer.ai/libs/fi-fhir:latest --version
+docker build -t fi-fhir:latest .
+docker run --rm fi-fhir:latest version
 ```
 
 ### Option 4: TypeScript SDK
 
+`@fi-fhir/sdk` is published to the canonical GitLab package registry, not to
+npmjs.org, so `npm install @fi-fhir/sdk` only works with the `@fi-fhir` scope
+pointed at that registry. Without access to it, build the SDK from the clone
+(it runs the `fi-fhir` binary from your `PATH`):
+
 ```bash
-npm install @fi-fhir/sdk
+cd sdk/typescript
+npm ci && npm run build   # writes dist/
 ```
 
 ## Parse Your First Message
