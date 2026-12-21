@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"net/http"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -518,6 +519,59 @@ func TestParseRetryAfter(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestClassifyAPIErrorRetryAfter(t *testing.T) {
+	tests := []struct {
+		name          string
+		status        int
+		retryAfter    string
+		wantRetryable bool
+		want          time.Duration
+	}{
+		{"503 with Retry-After", http.StatusServiceUnavailable, "7", true, 7 * time.Second},
+		{"503 without Retry-After", http.StatusServiceUnavailable, "", true, 0},
+		{"429 with Retry-After", http.StatusTooManyRequests, "7", true, 7 * time.Second},
+		{"500 ignores Retry-After", http.StatusInternalServerError, "7", true, 0},
+		{"502 ignores Retry-After", http.StatusBadGateway, "7", true, 0},
+		{"400 is not retryable", http.StatusBadRequest, "7", false, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			header := http.Header{}
+			if tt.retryAfter != "" {
+				header.Set("Retry-After", tt.retryAfter)
+			}
+			apiErr := &APIError{StatusCode: tt.status}
+			err := classifyAPIError(apiErr, header)
+
+			var re *RetryableError
+			if !tt.wantRetryable {
+				if errors.As(err, &re) {
+					t.Fatalf("classifyAPIError(%d) = %#v, want bare *APIError", tt.status, err)
+				}
+				if err != error(apiErr) {
+					t.Errorf("classifyAPIError(%d) = %v, want the *APIError passed in", tt.status, err)
+				}
+				return
+			}
+			if !errors.As(err, &re) {
+				t.Fatalf("classifyAPIError(%d) = %T, want *RetryableError", tt.status, err)
+			}
+			if re.RetryAfter != tt.want {
+				t.Errorf("RetryAfter = %v, want %v", re.RetryAfter, tt.want)
+			}
+		})
+	}
+
+	t.Run("503 does not match ErrRateLimited", func(t *testing.T) {
+		header := http.Header{}
+		header.Set("Retry-After", "7")
+		err := classifyAPIError(&APIError{StatusCode: http.StatusServiceUnavailable}, header)
+		if errors.Is(err, ErrRateLimited) {
+			t.Errorf("errors.Is(503, ErrRateLimited) = true, want false")
+		}
+	})
 }
 
 func TestRetryerRetryDelay(t *testing.T) {

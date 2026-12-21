@@ -1,0 +1,1 @@
+- The LLM chat and embedding clients honor a `Retry-After` header on HTTP 503 as well as 429, waiting that long (capped at the retryer's maximum delay) before the next attempt; other 5xx statuses keep backoff only and a 503 still does not match `ErrRateLimited` (`pkg/llm/errors.go`, `docs/user-guide/llm-features.md`).

@@ -804,3 +804,35 @@ func TestClientRetryEnvelope(t *testing.T) {
 		}
 	})
 }
+
+// A cold or queue-full model answers 503 with Retry-After. The wait it asks
+// for, capped at MaxDelay, must hold off the next attempt as it does for a 429.
+func TestClientHonorsRetryAfterOn503(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		writeCompletion(w)
+	}))
+	defer server.Close()
+
+	cfg := retryEnvelopeConfig(server.URL)
+	cfg.RetryMaxDelay = 150 * time.Millisecond
+	client, _ := New(cfg)
+
+	start := time.Now()
+	_, err := client.Complete(context.Background(), CompletionRequest{Messages: []Message{UserMessage("test")}})
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("Complete() error = %v", err)
+	}
+	if got := requests.Load(); got != 2 {
+		t.Errorf("requests = %d, want 2", got)
+	}
+	if elapsed < cfg.RetryMaxDelay {
+		t.Errorf("Complete() took %v; a 503's Retry-After: 1 must wait the %v MaxDelay", elapsed, cfg.RetryMaxDelay)
+	}
+}

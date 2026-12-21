@@ -116,10 +116,10 @@ envelope:
   `max_retries`, `retry_base_delay` and `retry_max_delay` (defaults 3, 100ms and
   5s, no jitter); the embedding client uses `max_retries` (default 3) with a
   100ms base and 5s maximum delay.
-- **`Retry-After`:** a 429's `Retry-After` header (delta-seconds or an HTTP
-  date) is honored when it asks for longer than the backoff, but a single wait
-  never exceeds the maximum delay. A missing, negative or unparseable value
-  adds no wait.
+- **`Retry-After`:** a 429's or 503's `Retry-After` header (delta-seconds or an
+  HTTP date) is honored when it asks for longer than the backoff, but a single
+  wait never exceeds the maximum delay. A missing, negative or unparseable value
+  adds no wait. Other 5xx responses use the backoff alone.
 - **Timeout:** `timeout` (default 30s for chat, 60s for embeddings) bounds each
   attempt, not the whole call. Pass a context deadline to bound the call.
 - **Cancellation:** a canceled context stops the call at once and is not
