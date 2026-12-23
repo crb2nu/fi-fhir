@@ -9,6 +9,7 @@ Documentation for deploying and operating fi-fhir in production environments.
 - [Operations Runbook](RUNBOOK.md) - Troubleshooting and procedures
 - [Event Backends](EVENT-BACKENDS.md) - Kafka, Redis Streams, Pub/Sub, and workflow consumers
 - [Supported 1.0 Baseline](SUPPORTED-1.0.md) - Pinned release target and evidence gaps
+- [Golden Journeys](GOLDEN-JOURNEYS.md) - The six 1.0 golden journeys and the automated evidence for each
 - [Integration Deployment Lifecycle](INTEGRATION-DEPLOYMENT-LIFECYCLE.md) - Versioned catalog and state contract
 - [Restart-Safe Integration Sessions](INTEGRATION-SESSIONS.md) - Durable author/test workspace and PHI policy
 - [Connection Catalog](CONNECTION-CATALOG.md) - Connection drafts and revisions, engine runtime, sample-intake audit
@@ -21,6 +22,7 @@ Documentation for deploying and operating fi-fhir in production environments.
 | Review closed security findings | [Security Findings Register](SECURITY.md) |
 | Troubleshoot issues | [Operations Runbook](RUNBOOK.md) |
 | Review the 1.0 support target | [Supported 1.0 Baseline](SUPPORTED-1.0.md) |
+| Check golden-journey test evidence | [Golden Journeys](GOLDEN-JOURNEYS.md) |
 | Review integration lifecycle state | [Integration Deployment Lifecycle](INTEGRATION-DEPLOYMENT-LIFECYCLE.md) |
 | Operate durable Integration Sessions | [Restart-Safe Integration Sessions](INTEGRATION-SESSIONS.md) |
 | Operate the connection catalog and sample intake | [Connection Catalog](CONNECTION-CATALOG.md) |
