@@ -12,8 +12,10 @@ acknowledgment/replay, PostgreSQL/MinIO, and current/legacy two-replica proofs.
 [Internal CI evidence](https://gitlab.flexinfer.ai/libs/fi-fhir/-/pipelines/27875).
 
 The component table retains its dated coverage measurements; this documentation
-refresh did not remeasure every package. FHIR structural validation still leaves
-seven pinned fixture violations, and official conformance remains unclaimed.
+refresh did not remeasure every package. FHIR structural validation finds no
+violation in the mapper's generated fixtures — the structural ledger has been
+empty since Slice 5.1c-α and `make fhir-structural` holds it to exact equality —
+and official conformance remains unclaimed.
 See the [roadmap](../ROADMAP.md) and [FHIR output guide](user-guide/fhir-output.md).
 
 ## Summary
