@@ -122,7 +122,8 @@ func (e *SchemaError) Error() string {
 }
 
 // classifyAPIError marks a non-200 response retryable when its status is,
-// carrying a 429's Retry-After as the minimum wait before the next attempt.
+// carrying a 429's or 503's Retry-After as the minimum wait before the next
+// attempt. Other 5xx statuses get the retryer's backoff alone.
 // The chat and embeddings paths share it so they cannot disagree with
 // IsRetryable again.
 func classifyAPIError(apiErr *APIError, header http.Header) error {
@@ -130,7 +131,7 @@ func classifyAPIError(apiErr *APIError, header http.Header) error {
 		return apiErr
 	}
 	re := &RetryableError{Err: apiErr}
-	if apiErr.IsRateLimited() {
+	if apiErr.IsRateLimited() || apiErr.StatusCode == http.StatusServiceUnavailable {
 		re.RetryAfter = parseRetryAfter(header.Get("Retry-After"), time.Now())
 	}
 	return re
