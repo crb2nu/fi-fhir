@@ -75,6 +75,9 @@
     "@graphql-tools/utils": "12.0.3",
     "openapi-typescript": {
       "typescript": "$typescript"
+    },
+    "postcss-html": {
+      "htmlparser2": "^12.0.0"
     }
   }
 }
