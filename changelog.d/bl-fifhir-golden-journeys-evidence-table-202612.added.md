@@ -1,0 +1,1 @@
+- The six golden journeys named by the 1.0 gate are now defined in a tracked page, with one evidence row per journey: the tests that exercise it, the CI jobs that run them, the steps no test covers, and a status. All six are `partly covered`, and none is claimed on Kubernetes 1.36 (`docs/operations/GOLDEN-JOURNEYS.md`, linked from `docs/operations/README.md`).
