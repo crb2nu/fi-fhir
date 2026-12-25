@@ -1,0 +1,1 @@
+- Patient-matching name normalization now strips dotted and comma-separated titles and suffixes ("Smith Jr.", "Smith, M.D.", "Smith Jr., Ph.D.") the same way it strips "Smith Jr", by removing punctuation before matching title and suffix tokens; a name that is only a suffix-like token ("Do") is kept: `pkg/matching/similarity.go`, `pkg/matching/similarity_test.go`
