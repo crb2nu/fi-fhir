@@ -121,7 +121,9 @@ Transforms modify events before sending to actions.
 ### set_field
 
 Set or update a field. The value is a literal (quoted string, number, or
-boolean) — function calls are not supported:
+boolean) — function calls are not supported. An unquoted value that is not
+exactly a number, boolean or null is kept as a string, so
+`patient.zip = 12345-6789` stores `"12345-6789"`, not `12345`:
 
 ```yaml
 transform:

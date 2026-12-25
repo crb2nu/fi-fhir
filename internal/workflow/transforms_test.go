@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -287,9 +288,20 @@ func TestParseValue(t *testing.T) {
 		{"negative float", "-2.5", -2.5},
 		{"unquoted string", "hello", "hello"},
 		{"string with spaces", "hello world", "hello world"},
-		// Note: "42abc" parses as float 42 due to fmt.Sscanf behavior
-		{"integer-like string with suffix", "42abc", float64(42)},
+		{"integer-like string with suffix", "42abc", "42abc"},
 		{"pure text", "abc", "abc"},
+		{"zero", "0", int64(0)},
+		{"exponent float", "1e5", float64(100000)},
+		{"date stays string", "2024-01-15", "2024-01-15"},
+		{"leading zeros stay string", "00123", "00123"},
+		{"zip plus four stays string", "12345-6789", "12345-6789"},
+		{"dotted version stays string", "1.2.3", "1.2.3"},
+		{"number with unit stays string", "7 days", "7 days"},
+		{"NaN stays string", "NaN", "NaN"},
+		{"inf stays string", "inf", "inf"},
+		{"Infinity stays string", "Infinity", "Infinity"},
+		{"hex stays string", "0x10", "0x10"},
+		{"underscore separator stays string", "1_000", "1_000"},
 	}
 
 	for _, tt := range tests {
@@ -544,6 +556,25 @@ func TestTransformer_Apply_SetField(t *testing.T) {
 		person := resultMap["person"].(map[string]interface{})
 		if person["name"] != "John" {
 			t.Errorf("person.name = %v, want John", person["name"])
+		}
+	})
+
+	t.Run("unquoted zip plus four stays string", func(t *testing.T) {
+		event := map[string]interface{}{}
+		transform := Transform{SetField: "patient.zip = 12345-6789"}
+
+		result, err := transformer.Apply(event, transform)
+		if err != nil {
+			t.Fatalf("Apply error: %v", err)
+		}
+
+		resultMap := result.(map[string]interface{})
+		patient := resultMap["patient"].(map[string]interface{})
+		if patient["zip"] != "12345-6789" {
+			t.Errorf("patient.zip = %v (%T), want \"12345-6789\"", patient["zip"], patient["zip"])
+		}
+		if _, err := json.Marshal(result); err != nil {
+			t.Errorf("json.Marshal(result) error: %v", err)
 		}
 	})
 
