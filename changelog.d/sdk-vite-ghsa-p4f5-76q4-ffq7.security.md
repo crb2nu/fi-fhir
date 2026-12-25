@@ -1,1 +1,0 @@
-- The TypeScript SDK lockfile takes Vite 8.4.4 (from 8.3.5), which clears GHSA-p4f5-76q4-ffq7 (critical; the Vite development server, affected 8.3.0 to 8.3.6). Vite is a development-only dependency pulled in by vitest, so the published SDK is unchanged (`sdk/typescript/package-lock.json`).
