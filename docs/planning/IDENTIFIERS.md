@@ -45,7 +45,7 @@ Position  Allowed Characters
 5         A-Z (no S,L,O,I,B,Z)
 6         Alphanumeric (no S,L,O,I,B,Z)
 7         0-9
-8-9       A-Z
+8-9       A-Z (no S,L,O,I,B,Z)
 10-11     0-9
 
 Example: 1EG4-TE5-MK72

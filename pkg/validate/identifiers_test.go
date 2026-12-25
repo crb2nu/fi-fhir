@@ -85,7 +85,7 @@ func TestMBIValidator(t *testing.T) {
 	// Position 5: A-Z (no SLOIBZ)
 	// Position 6: 0-9 or A-Z (no SLOIBZ)
 	// Position 7: 0-9
-	// Position 8-9: A-Z
+	// Position 8-9: A-Z (no SLOIBZ)
 	// Position 10-11: 0-9
 	// Example: 1EG4-TE5-MK73
 
@@ -104,6 +104,8 @@ func TestMBIValidator(t *testing.T) {
 		{"pos 7 must be digit", "1EG4TEAMK73", false, "INVALID_MBI_POS7"},
 		{"pos 8 must be letter", "1EG4TE58K73", false, "INVALID_MBI_POS8"},
 		{"pos 9 must be letter", "1EG4TE5M873", false, "INVALID_MBI_POS9"},
+		{"pos 8 excluded letter S", "1EG4TE5SK73", false, "INVALID_MBI_POS8"},
+		{"pos 9 excluded letter O", "1EG4TE5MO73", false, "INVALID_MBI_POS9"},
 		{"pos 10 must be digit", "1EG4TE5MKA3", false, "INVALID_MBI_POS10"},
 		{"pos 11 must be digit", "1EG4TE5MK7A", false, "INVALID_MBI_POS11"},
 		{"too short", "1EG4TE58K7", false, "INVALID_MBI_LENGTH"},

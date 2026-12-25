@@ -256,13 +256,13 @@ func (v *MBIValidator) Validate(mbi string) ValidationResult {
 		}
 	}
 
-	// Positions 8-9: A-Z
+	// Positions 8-9: A-Z (no SLOIBZ)
 	for i := 7; i <= 8; i++ {
-		if !isAlpha(mbi[i]) {
+		if !isAlpha(mbi[i]) || strings.Contains(excluded, string(mbi[i])) {
 			return ValidationResult{
 				Valid:   false,
 				Code:    fmt.Sprintf("INVALID_MBI_POS%d", i+1),
-				Message: fmt.Sprintf("MBI position %d must be a letter", i+1),
+				Message: fmt.Sprintf("MBI position %d must be a letter (excluding S,L,O,I,B,Z)", i+1),
 			}
 		}
 	}
