@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
+### Added
+
+- The six golden journeys named by the 1.0 gate are now defined in a tracked page, with one evidence row per journey.
+  - The tests that exercise it, the CI jobs that run them, the steps no test covers, and a status.
+  - All six are `partly covered`, and none is claimed on Kubernetes 1.36 (`docs/operations/GOLDEN-JOURNEYS.md`, linked from `docs/operations/README.md`).
+
+### Fixed
+
+- 835 claim payments now take `PatientResponsibility` from CLP05 when the payer states it.
+  - When CLP05 is missing or malformed, the fallback sum counts `PR` adjustments at both the claim and service-line levels, so remits that report deductible or coinsurance only on service lines are no longer understated.
+  - The ExplanationOfBenefit patient-responsibility total now uses that event value instead of re-summing claim-level `PR` adjustments (`internal/parser/edi/mapper.go`, `pkg/fhir/mapper.go`).
+
+- The LLM chat and embedding clients honor a `Retry-After` header on HTTP 503 as well as 429.
+  - Waiting that long (capped at the retryer's maximum delay) before the next attempt; other 5xx statuses keep backoff only and a 503 still does not match `ErrRateLimited`.
+  - Where: `pkg/llm/errors.go`, `docs/user-guide/llm-features.md`.
+
+- The 1.0 baseline docs now agree with the repository.
+  - The Go toolchain is stated as 1.26.12 to match `go.mod`, `docs/STATUS.md` no longer claims seven pinned FHIR structural violations, and budget rows 4 and 5 describe what slice 4.4c delivered — RTO measured on the CI fixture with `recovery-rto.json`, RPO an operator responsibility rather than a product claim.
+  - Where: the ledger in `pkg/fhir/structural_gaps_test.go` is empty; `README.md`, `docs/STATUS.md`, `docs/operations/SUPPORTED-1.0.md`.
+
+- Install docs no longer point at an image registry host that does not exist or at an npm package that is not on npmjs.org.
+  - The README and getting-started guide now build the image and the TypeScript SDK from a clone, and say that `go install` needs access to the private GitLab host.
+  - Where: `README.md`, `docs/user-guide/getting-started.md`, `docs/operations/PRODUCTION-HARDENING.md`.
+
+- The workflow OAuth client reads at most 1 MiB of a token endpoint response and returns an error naming that limit when the body is larger.
+  - On both the success and the error path, instead of reading the whole body into memory with `io.ReadAll`; an error response is now quoted only up to 4 KiB, ending `...(truncated)` when longer.
+  - Where: `internal/workflow/oauth.go`.
+
+- The ExplanationOfBenefit patient-responsibility total is no longer dropped for 835 reversals (CLP02 `22`).
+  - A negative `PatientResponsibility` now maps to a negative total, as the benefit total already did.
+  - A zero amount is still omitted (`pkg/fhir/mapper.go`).
+
+### Security
+
+- Workflow webhook, FHIR and Athena actions read at most 4 KiB of an upstream error response body, and quote at most that much in the returned error.
+  - Ends `...(truncated)` when the body was longer.
+  - Where: `internal/workflow/actions.go`, `internal/workflow/actions_athena.go`.
+  - Before this they read the whole body into memory with `io.ReadAll`.
+  - Short error bodies are quoted exactly as before.
+
+- The TypeScript SDK lockfile takes Vite 8.4.4 (from 8.3.5), which clears GHSA-p4f5-76q4-ffq7 (critical; the Vite development server, affected 8.3.0 to 8.3.6).
+  - Vite is a development-only dependency pulled in by vitest, so the published SDK is unchanged (`sdk/typescript/package-lock.json`).
+
+- The UI lockfile takes domutils 4.1.2 (from 3.2.2) and htmlparser2 12.0.0 (from 8.0.2) under `postcss-html` through a nested `overrides` entry.
+  - Clears GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr (high; domutils, affected up to 4.0.2) and lets `npm audit --audit-level=high` pass in `ui/` again.
+  - `postcss-html` is a development-only dependency, the stylelint custom syntax for `.svelte` files, so the shipped UI bundle is unchanged and the `color-no-hex` guardrail still reports a planted raw hex (`ui/package.json`, `ui/package-lock.json`).
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

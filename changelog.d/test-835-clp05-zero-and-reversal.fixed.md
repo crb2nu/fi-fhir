@@ -1,1 +1,0 @@
-- The ExplanationOfBenefit patient-responsibility total is no longer dropped for 835 reversals (CLP02 `22`): a negative `PatientResponsibility` now maps to a negative total, as the benefit total already did. A zero amount is still omitted (`pkg/fhir/mapper.go`).

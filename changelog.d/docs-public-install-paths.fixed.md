@@ -1,1 +1,0 @@
-- Install docs no longer point at an image registry host that does not exist or at an npm package that is not on npmjs.org: the README and getting-started guide now build the image and the TypeScript SDK from a clone, and say that `go install` needs access to the private GitLab host (`README.md`, `docs/user-guide/getting-started.md`, `docs/operations/PRODUCTION-HARDENING.md`).

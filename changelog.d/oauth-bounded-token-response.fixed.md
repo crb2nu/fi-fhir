@@ -1,1 +1,0 @@
-- The workflow OAuth client reads at most 1 MiB of a token endpoint response and returns an error naming that limit when the body is larger, on both the success and the error path, instead of reading the whole body into memory with `io.ReadAll`; an error response is now quoted only up to 4 KiB, ending `...(truncated)` when longer (`internal/workflow/oauth.go`).
