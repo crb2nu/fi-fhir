@@ -1376,3 +1376,96 @@ func TestMap835PatientResponsibilityZeroSurvivesJSON(t *testing.T) {
 		t.Errorf("payment JSON without CLP05 or PR adjustments states a patient_responsibility: %s", absentJSON)
 	}
 }
+
+// ISA16 declares the component separator; ':' is only the common choice.
+func TestMap837ToEvents_NonColonComponentSeparator(t *testing.T) {
+	content, err := os.ReadFile("../../../testdata/edi/837p_minimal.edi")
+	if err != nil {
+		t.Fatalf("failed to read test file: %v", err)
+	}
+	input := strings.ReplaceAll(string(content), ":", ">")
+
+	result, err := NewParser().Parse(input)
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	tx := result.Interchange.FunctionalGroups[0].Transactions[0]
+	claims, err := Map837ToEvents(tx, "test_source")
+	if err != nil {
+		t.Fatalf("Map837ToEvents failed: %v", err)
+	}
+	if len(claims) != 1 {
+		t.Fatalf("expected 1 claim event, got %d", len(claims))
+	}
+
+	claim := claims[0].Claim
+	if claim.PlaceOfService != "11" {
+		t.Errorf("PlaceOfService = %q, want 11", claim.PlaceOfService)
+	}
+	if len(claim.DiagnosisCodes) != 1 || claim.DiagnosisCodes[0] != "J0290" {
+		t.Errorf("DiagnosisCodes = %v, want [J0290]", claim.DiagnosisCodes)
+	}
+	if len(claim.ServiceLines) != 1 {
+		t.Fatalf("expected 1 service line, got %d", len(claim.ServiceLines))
+	}
+	if got := claim.ServiceLines[0].ProcedureCode; got != "99213" {
+		t.Errorf("ServiceLines[0].ProcedureCode = %q, want 99213", got)
+	}
+}
+
+func TestMap277ToEvents_NonColonComponentSeparator(t *testing.T) {
+	input := strings.Join([]string{
+		"ISA*00*          *00*          *ZZ*PAYER          *ZZ*PROVIDER       *240115*1100*^*00501*000000004*0*P*>",
+		"GS*HN*PAYERID*PROVIDERID*20240115*1100*4*X*005010X212",
+		"ST*277*0004*005010X212",
+		"BHT*0010*08*TN276001*20240115*1100",
+		"HL*1**20*1",
+		"NM1*PR*2*ACME HEALTH INSURANCE*****PI*12345",
+		"HL*2*1*21*1",
+		"NM1*1P*2*SMITH MEDICAL CLINIC*****XX*1234567890",
+		"HL*3*2*22*0",
+		"NM1*IL*1*DOE*JOHN*M***MI*ABC123456789",
+		"TRN*1*TRACE276001*9PAYER",
+		"STC*A2>20>PR*20240115*WQ*150.00",
+		"REF*1K*CLM123456",
+		"SVC*HC>99213>25*150.00*120.00**1",
+		"STC*A2>20>PR*20240115*WQ*120.00",
+		"SE*13*0004",
+		"GE*1*4",
+		"IEA*1*000000004",
+	}, "~") + "~"
+
+	result, err := NewParser().Parse(input)
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	tx := result.Interchange.FunctionalGroups[0].Transactions[0]
+	responses, err := Map277ToEvents(tx, "test_source")
+	if err != nil {
+		t.Fatalf("Map277ToEvents failed: %v", err)
+	}
+	if len(responses) != 1 {
+		t.Fatalf("expected 1 response event, got %d", len(responses))
+	}
+
+	resp := responses[0]
+	if len(resp.Statuses) != 1 {
+		t.Fatalf("expected 1 claim status, got %d", len(resp.Statuses))
+	}
+	if got := resp.Statuses[0].StatusCategoryCode; got != "A2" {
+		t.Errorf("StatusCategoryCode = %q, want A2", got)
+	}
+	if got := resp.Statuses[0].StatusCode; got != "20" {
+		t.Errorf("StatusCode = %q, want 20", got)
+	}
+	if len(resp.ServiceLines) != 1 {
+		t.Fatalf("expected 1 service line, got %d", len(resp.ServiceLines))
+	}
+	line := resp.ServiceLines[0]
+	if line.ProcedureCode != "99213" {
+		t.Errorf("ProcedureCode = %q, want 99213", line.ProcedureCode)
+	}
+	if len(line.Modifiers) != 1 || line.Modifiers[0] != "25" {
+		t.Errorf("Modifiers = %v, want [25]", line.Modifiers)
+	}
+}

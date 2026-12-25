@@ -41,7 +41,7 @@ func Map837ToEvents(tx *Transaction, source string) ([]*events.ClaimSubmittedEve
 					BillingProvider: billingProvider,
 					Subscriber:      subscriber,
 					Payer:           payer,
-					Claim:           mapCLMToClaim(clm),
+					Claim:           mapCLMToClaim(clm, tx.componentSeparator()),
 				}
 
 				event.SourceMessageID = tx.ControlNumber
@@ -88,7 +88,7 @@ func Map835ToEvents(tx *Transaction, source string) ([]*events.ClaimAdjudicatedE
 	for _, header := range loops.Headers {
 		// Process each claim in this header
 		for _, clp := range header.Claims {
-			payment := mapCLPToPayment(clp)
+			payment := mapCLPToPayment(clp, tx.componentSeparator())
 
 			event := &events.ClaimAdjudicatedEvent{
 				EventMeta: events.NewEventMeta(
@@ -301,7 +301,7 @@ func mapN1ToProvider(loop *Loop1000) events.Provider {
 }
 
 // mapCLMToClaim maps a CLM loop to a Claim
-func mapCLMToClaim(loop *Loop2300) events.Claim {
+func mapCLMToClaim(loop *Loop2300, sep byte) events.Claim {
 	if loop == nil || loop.CLM == nil {
 		return events.Claim{}
 	}
@@ -317,7 +317,7 @@ func mapCLMToClaim(loop *Loop2300) events.Claim {
 	}
 
 	// CLM05: Place of Service (composite: Place:Frequency:ClaimType)
-	if pos := clm.GetComponent(5, 1, ':'); pos != "" {
+	if pos := clm.GetComponent(5, 1, sep); pos != "" {
 		claim.PlaceOfService = pos
 	}
 
@@ -331,7 +331,7 @@ func mapCLMToClaim(loop *Loop2300) events.Claim {
 				break
 			}
 			// Split composite: qualifier:code
-			parts := strings.Split(element, ":")
+			parts := splitByByte(element, sep)
 			if len(parts) >= 2 {
 				code := parts[1]
 				claim.DiagnosisCodes = append(claim.DiagnosisCodes, code)
@@ -341,7 +341,7 @@ func mapCLMToClaim(loop *Loop2300) events.Claim {
 
 	// Map service lines
 	for i, sl := range loop.ServiceLines {
-		serviceLine := mapSV1ToServiceLine(sl, i+1)
+		serviceLine := mapSV1ToServiceLine(sl, i+1, sep)
 		claim.ServiceLines = append(claim.ServiceLines, serviceLine)
 	}
 
@@ -349,7 +349,7 @@ func mapCLMToClaim(loop *Loop2300) events.Claim {
 }
 
 // mapSV1ToServiceLine maps an SV1 segment to a ServiceLine
-func mapSV1ToServiceLine(loop *Loop2400, lineNum int) events.ServiceLine {
+func mapSV1ToServiceLine(loop *Loop2400, lineNum int, sep byte) events.ServiceLine {
 	line := events.ServiceLine{
 		LineNumber: lineNum,
 	}
@@ -360,7 +360,7 @@ func mapSV1ToServiceLine(loop *Loop2400, lineNum int) events.ServiceLine {
 		// SV101: Composite Medical Procedure (HC:code:mod1:mod2:mod3:mod4)
 		procElement := sv1.GetElement(1)
 		if procElement != "" {
-			parts := strings.Split(procElement, ":")
+			parts := splitByByte(procElement, sep)
 			if len(parts) >= 2 {
 				line.ProcedureCode = parts[1]
 			}
@@ -387,7 +387,7 @@ func mapSV1ToServiceLine(loop *Loop2400, lineNum int) events.ServiceLine {
 
 		// SV107: Composite Diagnosis Code Pointer
 		if pointers := sv1.GetElement(7); pointers != "" {
-			parts := strings.Split(pointers, ":")
+			parts := splitByByte(pointers, sep)
 			for _, p := range parts {
 				if idx, err := strconv.Atoi(p); err == nil {
 					line.DiagnosisPointers = append(line.DiagnosisPointers, idx)
@@ -412,7 +412,7 @@ func mapSV1ToServiceLine(loop *Loop2400, lineNum int) events.ServiceLine {
 }
 
 // mapCLPToPayment maps a CLP loop to a ClaimPayment
-func mapCLPToPayment(loop *Loop835Claim) events.ClaimPayment {
+func mapCLPToPayment(loop *Loop835Claim, sep byte) events.ClaimPayment {
 	if loop == nil || loop.CLP == nil {
 		return events.ClaimPayment{}
 	}
@@ -462,7 +462,7 @@ func mapCLPToPayment(loop *Loop835Claim) events.ClaimPayment {
 
 	// Map service line payments
 	for _, svc := range loop.ServiceLines {
-		slp := mapSVCToServiceLinePayment(svc)
+		slp := mapSVCToServiceLinePayment(svc, sep)
 		payment.ServiceLinePayments = append(payment.ServiceLinePayments, slp)
 	}
 
@@ -523,7 +523,7 @@ func mapCASToAdjustment(cas *Segment) []events.ClaimAdjustment {
 }
 
 // mapSVCToServiceLinePayment maps an SVC loop to ServiceLinePayment
-func mapSVCToServiceLinePayment(loop *Loop835Service) events.ServiceLinePayment {
+func mapSVCToServiceLinePayment(loop *Loop835Service, sep byte) events.ServiceLinePayment {
 	if loop == nil || loop.SVC == nil {
 		return events.ServiceLinePayment{}
 	}
@@ -534,7 +534,7 @@ func mapSVCToServiceLinePayment(loop *Loop835Service) events.ServiceLinePayment 
 	// SVC01: Composite Medical Procedure
 	procElement := svc.GetElement(1)
 	if procElement != "" {
-		parts := strings.Split(procElement, ":")
+		parts := splitByByte(procElement, sep)
 		if len(parts) >= 2 {
 			slp.ProcedureCode = parts[1]
 		}
@@ -1470,6 +1470,7 @@ func Map276ToEvents(tx *Transaction, source string) ([]*events.ClaimStatusReques
 // Map277ToEvents converts a parsed 277 transaction to ClaimStatusResponseEvents
 func Map277ToEvents(tx *Transaction, source string) ([]*events.ClaimStatusResponseEvent, error) {
 	loops := Parse277Loops(tx)
+	sep := tx.componentSeparator()
 	var results []*events.ClaimStatusResponseEvent
 
 	// Process each information source (payer)
@@ -1496,10 +1497,10 @@ func Map277ToEvents(tx *Transaction, source string) ([]*events.ClaimStatusRespon
 					claimSubmitterID, payerClaimID, patientControlNum := extractClaimIDs(status.REF)
 
 					// Map STC segments to statuses
-					statuses := mapSTCToStatuses(status.STC)
+					statuses := mapSTCToStatuses(status.STC, sep)
 
 					// Map service lines
-					serviceLines := mapServiceLineStatuses(status.ServiceLines)
+					serviceLines := mapServiceLineStatuses(status.ServiceLines, sep)
 
 					// Get total charge from AMT if present
 					totalCharge := extractClaimAmount(status.AMT)
@@ -1517,8 +1518,8 @@ func Map277ToEvents(tx *Transaction, source string) ([]*events.ClaimStatusRespon
 								}
 
 								depSubmitterID, depPayerID, depPatientNum := extractClaimIDs(depStatus.REF)
-								depStatuses := mapSTCToStatuses(depStatus.STC)
-								depServiceLines := mapServiceLineStatuses(depStatus.ServiceLines)
+								depStatuses := mapSTCToStatuses(depStatus.STC, sep)
+								depServiceLines := mapServiceLineStatuses(depStatus.ServiceLines, sep)
 								depTotalCharge := extractClaimAmount(depStatus.AMT)
 
 								event := &events.ClaimStatusResponseEvent{
@@ -1849,13 +1850,13 @@ func extractClaimIDs(refs []*Segment) (submitterID, payerID, patientControl stri
 }
 
 // mapSTCToStatuses converts STC segments to ClaimStatusInfo slice
-func mapSTCToStatuses(stcSegments []*Segment) []events.ClaimStatusInfo {
+func mapSTCToStatuses(stcSegments []*Segment, sep byte) []events.ClaimStatusInfo {
 	var statuses []events.ClaimStatusInfo
 
 	for _, stc := range stcSegments {
 		// STC01 is a composite: Category:StatusCode:EntityID:CodeListQualifier
 		composite := stc.GetElement(1)
-		parts := splitComposite(composite)
+		parts := splitComposite(composite, sep)
 
 		status := events.ClaimStatusInfo{}
 
@@ -1909,7 +1910,7 @@ func mapSTCToStatuses(stcSegments []*Segment) []events.ClaimStatusInfo {
 }
 
 // mapServiceLineStatuses converts service line loops to ClaimServiceLineStatus slice
-func mapServiceLineStatuses(lines []*Loop277ServiceLineStatus) []events.ClaimServiceLineStatus {
+func mapServiceLineStatuses(lines []*Loop277ServiceLineStatus, sep byte) []events.ClaimServiceLineStatus {
 	var results []events.ClaimServiceLineStatus
 
 	for i, line := range lines {
@@ -1923,7 +1924,7 @@ func mapServiceLineStatuses(lines []*Loop277ServiceLineStatus) []events.ClaimSer
 
 		// SVC01 is composite: Qualifier:ProcedureCode:Modifiers
 		svcComposite := line.SVC.GetElement(1)
-		svcParts := splitComposite(svcComposite)
+		svcParts := splitComposite(svcComposite, sep)
 
 		if len(svcParts) > 0 {
 			svcLine.ServiceIDQualifier = svcParts[0]
@@ -1956,7 +1957,7 @@ func mapServiceLineStatuses(lines []*Loop277ServiceLineStatus) []events.ClaimSer
 		}
 
 		// Map STC segments for this service line
-		svcLine.Statuses = mapSTCToStatuses(line.STC)
+		svcLine.Statuses = mapSTCToStatuses(line.STC, sep)
 
 		results = append(results, svcLine)
 	}
@@ -1976,12 +1977,12 @@ func extractClaimAmount(amts []*Segment) float64 {
 	return 0
 }
 
-// splitComposite splits a composite element by the component separator (:)
-func splitComposite(composite string) []string {
+// splitComposite splits a composite element by the ISA16 component separator
+func splitComposite(composite string, sep byte) []string {
 	if composite == "" {
 		return nil
 	}
-	return strings.Split(composite, ":")
+	return splitByByte(composite, sep)
 }
 
 // mapStatusCategoryCode maps STC01-01 category codes to descriptions

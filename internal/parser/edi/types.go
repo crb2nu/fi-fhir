@@ -90,6 +90,17 @@ type Transaction struct {
 	SegmentCount      int        // SE01 - Number of segments including ST/SE
 	RawST             string
 	RawSE             string
+	// ComponentSeparator is ISA16 from the enclosing interchange.
+	ComponentSeparator byte
+}
+
+// componentSeparator returns ISA16, falling back to ':' for transactions not
+// built by the envelope parser.
+func (t *Transaction) componentSeparator() byte {
+	if t == nil || t.ComponentSeparator == 0 {
+		return ':'
+	}
+	return t.ComponentSeparator
 }
 
 // GetSegment finds the first segment with the given ID
