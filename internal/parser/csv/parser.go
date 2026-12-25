@@ -531,43 +531,52 @@ func (p *Parser) inferSemanticHint(name string, colType ColumnType) string {
 		return "patient_phone"
 	}
 
-	// Name-based hints
-	hints := map[string]string{
-		"mrn":        "patient_mrn",
-		"patient_id": "patient_mrn",
-		"first_name": "patient_given_name",
-		"last_name":  "patient_family_name",
-		"dob":        "patient_dob",
-		"birth":      "patient_dob",
-		"gender":     "patient_gender",
-		"sex":        "patient_gender",
-		"address":    "patient_address",
-		"city":       "patient_city",
-		"state":      "patient_state",
-		"zip":        "patient_postal_code",
-		"test":       "lab_test_name",
-		"result":     "lab_result_value",
-		"unit":       "lab_result_unit",
-		"loinc":      "lab_loinc_code",
-		"diagnosis":  "diagnosis_code",
-		"icd":        "diagnosis_icd_code",
-		"procedure":  "procedure_code",
-		"cpt":        "procedure_cpt_code",
-		"provider":   "provider_name",
-		"npi":        "provider_npi",
-		"encounter":  "encounter_id",
-		"visit":      "encounter_id",
-		"admission":  "admission_date",
-		"discharge":  "discharge_date",
+	// Name-based hints. A name can match several patterns (provider_npi
+	// matches "provider" and "npi"); the match ending furthest right wins,
+	// since the trailing word is usually the most specific, and the longer
+	// pattern wins a tie. Selection must not depend on iteration order.
+	hints := []struct{ pattern, hint string }{
+		{"mrn", "patient_mrn"},
+		{"patient_id", "patient_mrn"},
+		{"first_name", "patient_given_name"},
+		{"last_name", "patient_family_name"},
+		{"dob", "patient_dob"},
+		{"birth", "patient_dob"},
+		{"gender", "patient_gender"},
+		{"sex", "patient_gender"},
+		{"address", "patient_address"},
+		{"city", "patient_city"},
+		{"state", "patient_state"},
+		{"zip", "patient_postal_code"},
+		{"test", "lab_test_name"},
+		{"result", "lab_result_value"},
+		{"unit", "lab_result_unit"},
+		{"loinc", "lab_loinc_code"},
+		{"diagnosis", "diagnosis_code"},
+		{"icd", "diagnosis_icd_code"},
+		{"procedure", "procedure_code"},
+		{"cpt", "procedure_cpt_code"},
+		{"provider", "provider_name"},
+		{"npi", "provider_npi"},
+		{"encounter", "encounter_id"},
+		{"visit", "encounter_id"},
+		{"admission", "admission_date"},
+		{"discharge", "discharge_date"},
 	}
 
-	for pattern, hint := range hints {
-		if strings.Contains(nameLower, pattern) {
-			return hint
+	best, bestEnd, bestLen := "", -1, 0
+	for _, h := range hints {
+		i := strings.LastIndex(nameLower, h.pattern)
+		if i < 0 {
+			continue
+		}
+		end := i + len(h.pattern)
+		if end > bestEnd || (end == bestEnd && len(h.pattern) > bestLen) {
+			best, bestEnd, bestLen = h.hint, end, len(h.pattern)
 		}
 	}
 
-	return ""
+	return best
 }
 
 // addWarning records a parse warning.
