@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"gitlab.flexinfer.ai/libs/fi-fhir/pkg/events"
@@ -427,6 +430,11 @@ func deepCopySlice(s []interface{}) []interface{} {
 	return result
 }
 
+var (
+	intLiteralPattern   = regexp.MustCompile(`^-?(0|[1-9][0-9]*)$`)
+	floatLiteralPattern = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$`)
+)
+
 // parseValue parses a string value into the appropriate type.
 func parseValue(s string) interface{} {
 	// Check for quoted string
@@ -449,18 +457,17 @@ func parseValue(s string) interface{} {
 		return nil
 	}
 
-	// Check for number (integer first, then float)
-	var intVal int64
-	if _, err := fmt.Sscanf(s, "%d", &intVal); err == nil {
-		// Make sure the entire string was consumed
-		if fmt.Sprintf("%d", intVal) == s {
+	// Only a value that is entirely a number becomes one; "2024-01-15",
+	// "00123" or "NaN" stay the string the author wrote.
+	if intLiteralPattern.MatchString(s) {
+		if intVal, err := strconv.ParseInt(s, 10, 64); err == nil {
 			return intVal
 		}
 	}
-
-	var floatVal float64
-	if _, err := fmt.Sscanf(s, "%f", &floatVal); err == nil {
-		return floatVal
+	if floatLiteralPattern.MatchString(s) {
+		if floatVal, err := strconv.ParseFloat(s, 64); err == nil && !math.IsInf(floatVal, 0) && !math.IsNaN(floatVal) {
+			return floatVal
+		}
 	}
 
 	// Default to string without quotes
