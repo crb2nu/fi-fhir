@@ -232,35 +232,36 @@ func NormalizedLevenshtein(s1, s2 string) float64 {
 // Removes titles, suffixes, punctuation, and normalizes whitespace.
 func NormalizeName(name string) string {
 	name = strings.ToUpper(strings.TrimSpace(name))
+	// A comma separates a suffix ("Smith, Jr."), so it must become a space
+	// rather than vanish like other punctuation.
+	name = strings.ReplaceAll(name, ",", " ")
 
-	// Remove common prefixes
-	prefixes := []string{"MR ", "MRS ", "MS ", "DR ", "MISS ", "MR. ", "MRS. ", "MS. ", "DR. ", "MISS. "}
-	for _, p := range prefixes {
-		if strings.HasPrefix(name, p) {
-			name = strings.TrimPrefix(name, p)
-			break
-		}
-	}
-
-	// Remove common suffixes
-	suffixes := []string{" JR", " SR", " II", " III", " IV", " MD", " PHD", " DO", " RN", " ESQ"}
-	for _, s := range suffixes {
-		if strings.HasSuffix(name, s) {
-			name = strings.TrimSuffix(name, s)
-			break
-		}
-	}
-
-	// Remove punctuation
+	// Remove punctuation before matching titles and suffixes so that dotted
+	// forms ("Jr.", "M.D.", "Ph.D.") are recognized like undotted ones.
 	var cleaned strings.Builder
 	for _, r := range name {
 		if unicode.IsLetter(r) || unicode.IsSpace(r) {
 			cleaned.WriteRune(r)
 		}
 	}
+	tokens := strings.Fields(cleaned.String())
 
-	// Collapse whitespace
-	return strings.Join(strings.Fields(cleaned.String()), " ")
+	// Never drop the last remaining token: "Do" and "Jr" can be real names.
+	if len(tokens) > 1 && nameTitles[tokens[0]] {
+		tokens = tokens[1:]
+	}
+	for len(tokens) > 1 && nameSuffixes[tokens[len(tokens)-1]] {
+		tokens = tokens[:len(tokens)-1]
+	}
+
+	return strings.Join(tokens, " ")
+}
+
+var nameTitles = map[string]bool{"MR": true, "MRS": true, "MS": true, "DR": true, "MISS": true}
+
+var nameSuffixes = map[string]bool{
+	"JR": true, "SR": true, "II": true, "III": true, "IV": true,
+	"MD": true, "PHD": true, "DO": true, "RN": true, "ESQ": true,
 }
 
 // NormalizePhone normalizes a phone number to 10 digits.

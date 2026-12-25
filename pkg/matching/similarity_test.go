@@ -183,6 +183,12 @@ func TestNormalizeName(t *testing.T) {
 		{"with punctuation", "O'Brien-Smith", "OBRIENSMITH"},
 		{"extra whitespace", "  John    Smith  ", "JOHN SMITH"},
 		{"complex", "Mr. John W. Smith III", "JOHN W SMITH"},
+		{"dotted suffix", "John Smith Jr.", "JOHN SMITH"},
+		{"comma dotted suffix", "Smith, Jr.", "SMITH"},
+		{"comma dotted credential", "John Smith, M.D.", "JOHN SMITH"},
+		{"multiple suffixes", "John Smith Jr., Ph.D.", "JOHN SMITH"},
+		{"surname matching suffix kept", "Do", "DO"},
+		{"lone suffix kept", "Jr", "JR"},
 	}
 
 	for _, tt := range tests {
@@ -193,6 +199,10 @@ func TestNormalizeName(t *testing.T) {
 					tt.input, result, tt.expected)
 			}
 		})
+	}
+
+	if got, want := NormalizeName("Smith Jr."), NormalizeName("Smith"); got != want {
+		t.Errorf("NormalizeName(%q) = %q, want %q (same as %q)", "Smith Jr.", got, want, "Smith")
 	}
 }
 
