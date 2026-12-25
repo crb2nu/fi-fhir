@@ -340,10 +340,11 @@ func (p *Parser) parseTransaction(segments []*Segment, delims Delimiters) (*Tran
 
 	st := segments[0]
 	tx := &Transaction{
-		RawST:             st.Raw,
-		SetIdentifier:     st.GetElement(1),
-		ControlNumber:     st.GetElement(2),
-		ImplementationRef: st.GetElement(3),
+		RawST:              st.Raw,
+		SetIdentifier:      st.GetElement(1),
+		ControlNumber:      st.GetElement(2),
+		ImplementationRef:  st.GetElement(3),
+		ComponentSeparator: delims.Subelement,
 	}
 
 	// Collect segments until SE
