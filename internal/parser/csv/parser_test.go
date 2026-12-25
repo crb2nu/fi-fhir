@@ -290,12 +290,28 @@ func TestSemanticHints(t *testing.T) {
 		{"loinc_code", TypeString, "lab_loinc_code"},
 		{"icd10", TypeCode, "diagnosis_icd_code"},
 		{"random_column", TypeString, ""},
+		{"provider_npi", TypeString, "provider_npi"},
+		{"test_result", TypeString, "lab_result_value"},
+		{"result_unit", TypeString, "lab_result_unit"},
+		{"admission_diagnosis", TypeString, "diagnosis_code"},
+		{"birth_state", TypeString, "patient_state"},
+		{"visit_provider", TypeString, "provider_name"},
 	}
 
 	for _, tt := range tests {
 		hint := parser.inferSemanticHint(tt.name, tt.colType)
 		if hint != tt.expected {
 			t.Errorf("inferSemanticHint(%q, %s) = %q, want %q", tt.name, tt.colType, hint, tt.expected)
+		}
+	}
+}
+
+func TestSemanticHintIsDeterministic(t *testing.T) {
+	parser := NewParser("test", ParserConfig{})
+
+	for i := 0; i < 200; i++ {
+		if hint := parser.inferSemanticHint("provider_npi", TypeString); hint != "provider_npi" {
+			t.Fatalf("call %d: inferSemanticHint(%q, %s) = %q, want %q", i, "provider_npi", TypeString, hint, "provider_npi")
 		}
 	}
 }

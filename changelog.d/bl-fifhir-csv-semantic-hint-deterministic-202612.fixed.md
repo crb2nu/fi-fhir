@@ -1,0 +1,1 @@
+- CSV schema inference now gives the same semantic hint for a column name on every run: when a name matches several patterns (e.g. `provider_npi`), the match ending furthest right wins and the longer pattern breaks a tie, instead of whichever pattern Go's random map order reached first — `internal/parser/csv/parser.go`, `internal/parser/csv/parser_test.go`
