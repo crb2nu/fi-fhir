@@ -483,13 +483,13 @@ func TestBuiltinGuides_Validation(t *testing.T) {
 	}
 
 	// Minimal valid 837P transaction
-	// MBI format: Position 1=1-9, 2=alpha, 3=alphanum, 4=digit, 5=alpha, 6-7=alphanum, 8=digit, 9-11=alphanum
+	// MBI format (CMS C A AN N A AN N A A N N): 1=1-9, 2=alpha, 3=alphanum, 4=digit, 5=alpha, 6=alphanum, 7=digit, 8-9=alpha, 10-11=digit
 	tx := &edi.Transaction{
 		SetIdentifier: "837",
 		Segments: []*edi.Segment{
 			{ID: "BHT", Elements: []string{"0019", "00", "12345", "20240115"}},
 			{ID: "NM1", Elements: []string{"85", "2", "BILLING PROVIDER", "", "", "", "", "XX", "1234567893"}},
-			{ID: "NM1", Elements: []string{"IL", "1", "DOE", "JOHN", "", "", "", "MI", "1EG4TE58K73"}}, // Valid MBI
+			{ID: "NM1", Elements: []string{"IL", "1", "DOE", "JOHN", "", "", "", "MI", "1EG4TE5MK73"}}, // Valid MBI
 			{ID: "SBR", Elements: []string{"P", "18", "", "", "", "", "", "", "MB"}},
 			{ID: "CLM", Elements: []string{"CLAIM001", "1500.00", "", "", "11:B:1"}},
 		},

@@ -77,16 +77,17 @@ func TestDEAValidator(t *testing.T) {
 func TestMBIValidator(t *testing.T) {
 	v := NewMBIValidator()
 
-	// MBI Format: C A AN N A AN AN N AN AN AN
+	// MBI Format (CMS): C A AN N A AN N A A N N
 	// Position 1: 1-9 (no 0)
 	// Position 2: A-Z (no SLOIBZ)
 	// Position 3: 0-9 or A-Z (no SLOIBZ)
 	// Position 4: 0-9
 	// Position 5: A-Z (no SLOIBZ)
-	// Position 6-7: 0-9 or A-Z (no SLOIBZ)
-	// Position 8: 0-9
-	// Position 9-11: 0-9 or A-Z (no SLOIBZ)
-	// Example: 1EG4-TE5-8K72 where position 8 is digit '8'
+	// Position 6: 0-9 or A-Z (no SLOIBZ)
+	// Position 7: 0-9
+	// Position 8-9: A-Z
+	// Position 10-11: 0-9
+	// Example: 1EG4-TE5-MK73
 
 	tests := []struct {
 		name  string
@@ -94,13 +95,17 @@ func TestMBIValidator(t *testing.T) {
 		valid bool
 		code  string
 	}{
-		{"valid MBI", "1EG4TE58K72", true, ""},
-		{"valid MBI with dashes", "1EG4-TE5-8K72", true, ""},
-		{"valid MBI lowercase", "1eg4te58k72", true, ""},
+		{"valid MBI", "1EG4TE5MK73", true, ""},
+		{"valid MBI with dashes", "1EG4-TE5-MK73", true, ""},
+		{"valid MBI lowercase", "1eg4te5mk73", true, ""},
 		{"starts with 0", "0EG4TE58K72", false, "INVALID_MBI_POS1"},
 		{"excluded letter S", "1SG4TE58K72", false, "INVALID_MBI_POS2"},
 		{"excluded letter O", "1OG4TE58K72", false, "INVALID_MBI_POS2"},
-		{"pos 8 must be digit", "1EG4TE5MK72", false, "INVALID_MBI_POS8"},
+		{"pos 7 must be digit", "1EG4TEAMK73", false, "INVALID_MBI_POS7"},
+		{"pos 8 must be letter", "1EG4TE58K73", false, "INVALID_MBI_POS8"},
+		{"pos 9 must be letter", "1EG4TE5M873", false, "INVALID_MBI_POS9"},
+		{"pos 10 must be digit", "1EG4TE5MKA3", false, "INVALID_MBI_POS10"},
+		{"pos 11 must be digit", "1EG4TE5MK7A", false, "INVALID_MBI_POS11"},
 		{"too short", "1EG4TE58K7", false, "INVALID_MBI_LENGTH"},
 		{"too long", "1EG4TE58K721", false, "INVALID_MBI_LENGTH"},
 	}

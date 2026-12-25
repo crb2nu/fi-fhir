@@ -255,15 +255,15 @@ func TestValidator_ValidateRules_MBI(t *testing.T) {
 		},
 	}
 
-	// MBI format: Position 1=1-9, 2=alpha, 3=alphanum, 4=digit, 5=alpha, 6-7=alphanum, 8=digit, 9-11=alphanum
-	// Example: 1EG4TE58K73
+	// MBI format (CMS C A AN N A AN N A A N N): 1=1-9, 2=alpha, 3=alphanum, 4=digit, 5=alpha, 6=alphanum, 7=digit, 8-9=alpha, 10-11=digit
+	// Example: 1EG4TE5MK73
 	tests := []struct {
 		name       string
 		mbi        string
 		wantValid  bool
 		wantErrors int
 	}{
-		{"valid MBI", "1EG4TE58K73", true, 0},
+		{"valid MBI", "1EG4TE5MK73", true, 0},
 		{"invalid MBI", "123456789", false, 1},
 		{"empty MBI", "", false, 1}, // required
 	}
