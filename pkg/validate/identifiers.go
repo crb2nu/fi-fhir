@@ -173,8 +173,8 @@ func NewMBIValidator() *MBIValidator {
 }
 
 // Validate checks if an MBI is valid.
-// Format: XAXX-XXX-XXXX (11 characters, dashes optional)
-// Position rules for allowed characters.
+// Format: C A AN N A AN N A A N N (11 characters, dashes optional), per CMS.
+// C is 1-9, A is a letter, N is a digit, AN is either.
 func (v *MBIValidator) Validate(mbi string) ValidationResult {
 	// Remove dashes and spaces
 	mbi = strings.ReplaceAll(mbi, "-", "")
@@ -238,33 +238,42 @@ func (v *MBIValidator) Validate(mbi string) ValidationResult {
 		}
 	}
 
-	// Positions 6-7: Alphanumeric (no SLOIBZ)
-	for i := 5; i <= 6; i++ {
-		if !isAlphanumeric(mbi[i]) || strings.Contains(excluded, string(mbi[i])) {
+	// Position 6: Alphanumeric (no SLOIBZ)
+	if !isAlphanumeric(mbi[5]) || strings.Contains(excluded, string(mbi[5])) {
+		return ValidationResult{
+			Valid:   false,
+			Code:    "INVALID_MBI_POS6",
+			Message: "MBI position 6 must be alphanumeric (excluding S,L,O,I,B,Z)",
+		}
+	}
+
+	// Position 7: 0-9
+	if !isDigit(mbi[6]) {
+		return ValidationResult{
+			Valid:   false,
+			Code:    "INVALID_MBI_POS7",
+			Message: "MBI position 7 must be a digit",
+		}
+	}
+
+	// Positions 8-9: A-Z (no SLOIBZ)
+	for i := 7; i <= 8; i++ {
+		if !isAlpha(mbi[i]) || strings.Contains(excluded, string(mbi[i])) {
 			return ValidationResult{
 				Valid:   false,
 				Code:    fmt.Sprintf("INVALID_MBI_POS%d", i+1),
-				Message: fmt.Sprintf("MBI position %d must be alphanumeric (excluding S,L,O,I,B,Z)", i+1),
+				Message: fmt.Sprintf("MBI position %d must be a letter (excluding S,L,O,I,B,Z)", i+1),
 			}
 		}
 	}
 
-	// Position 8: 0-9
-	if !isDigit(mbi[7]) {
-		return ValidationResult{
-			Valid:   false,
-			Code:    "INVALID_MBI_POS8",
-			Message: "MBI position 8 must be a digit",
-		}
-	}
-
-	// Positions 9-11: Alphanumeric (no SLOIBZ)
-	for i := 8; i <= 10; i++ {
-		if !isAlphanumeric(mbi[i]) || strings.Contains(excluded, string(mbi[i])) {
+	// Positions 10-11: 0-9
+	for i := 9; i <= 10; i++ {
+		if !isDigit(mbi[i]) {
 			return ValidationResult{
 				Valid:   false,
 				Code:    fmt.Sprintf("INVALID_MBI_POS%d", i+1),
-				Message: fmt.Sprintf("MBI position %d must be alphanumeric (excluding S,L,O,I,B,Z)", i+1),
+				Message: fmt.Sprintf("MBI position %d must be a digit", i+1),
 			}
 		}
 	}

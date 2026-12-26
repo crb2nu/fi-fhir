@@ -35,7 +35,7 @@ This document details patient and provider identification systems, normalization
 Replaced HICN (Health Insurance Claim Number) in 2020.
 
 ```
-Format: XAXX-XXX-XXXX (11 characters)
+Format: C A AN N A AN N A A N N (11 characters, dashes optional)
 
 Position  Allowed Characters
 1         1-9 (no 0)
@@ -43,9 +43,10 @@ Position  Allowed Characters
 3         Alphanumeric (no S,L,O,I,B,Z)
 4         0-9
 5         A-Z (no S,L,O,I,B,Z)
-6-7       Alphanumeric (no S,L,O,I,B,Z)
-8         0-9
-9-11      Alphanumeric (no S,L,O,I,B,Z)
+6         Alphanumeric (no S,L,O,I,B,Z)
+7         0-9
+8-9       A-Z (no S,L,O,I,B,Z)
+10-11     0-9
 
 Example: 1EG4-TE5-MK72
 ```
